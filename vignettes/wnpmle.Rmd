@@ -26,23 +26,46 @@ semiparametric transformation models:
 
 1. **Competing risks** (`type = "cmprsk"`): regression for the subdistribution
    of a competing risk, i.e. the cumulative incidence of the event of interest
-   (Bellach, Kosorok, Rüschendorf and Fine, 2019).
+   (Bellach, Kosorok, Rüschendorf and Fine, 2019). The Box-Cox model with
+   $\rho = 1$ is the Fine-Gray model, in which $1 - \exp(\beta)$ is the
+   relative change of the subdistribution hazard. The logarithmic model with
+   $r = 1$ is the proportional odds model, in which $1 - \exp(\beta)$ is the
+   relative change of the odds of the cumulative incidence.
 2. **Recurrent and terminal events** (`type = "recurrent"`, the default):
    regression for the marginal rate of recurrent events in the presence of a
    competing terminal event such as death (Bellach and Kosorok, 2026). The
-   marginal rate has a one-to-one correspondence with the marginal mean, so
-   covariate effects are directly interpretable with regard to the expected
-   number of recurrences.
+   marginal rate has a one-to-one correspondence with the marginal mean. The
+   Box-Cox model with $\rho = 1$ is the Ghosh-Lin model, in which
+   $1 - \exp(\beta)$ is the relative change of the marginal mean. The
+   logarithmic model with $r = 1$ is the proportional odds model, in which
+   $1 - \exp(\beta)$ is the relative change of the odds.
 
-In both cases, subjects who experience the competing (terminal) event remain
-in a pseudo-risk set, and their unobserved censoring times are accounted for
-by inverse probability of censoring weighting (IPCW). This gives consistent
+The proportionality assumption of the Fine–Gray model for the cumulative
+incidence and of the Ghosh–Lin model for the marginal mean need not hold
+(Bellach et al., 2019): with competing (terminal) events, the cumulative
+incidence and the marginal mean flatten over time. If a covariate also affects
+the competing (terminal) event, it affects how quickly the slope decreases, so
+that its effect can change over time. The Box–Cox and logarithmic transformation
+models extend these models to two large classes of semiparametric models with
+non-proportional covariate effects: the transformation parameter determines
+how the effect of a covariate changes over time, with the Fine–Gray and
+Ghosh–Lin models ($\rho = 1$) and the proportional odds models ($r = 1$) as
+special cases. Because estimation is based on a pseudo-likelihood function,
+the Takeuchi criterion (TIC) is immediately available for choosing the
+transformation.
+
+In all transformation models, the cumulative incidence
+$F_1(t \mid z) = 1 - \exp[-G\{e^{\beta^T z}\Lambda(t)\}]$ and the marginal mean
+$\mu(t \mid z) = G\{e^{\beta^T z}\Lambda(t)\}$ can be predicted directly from
+the fitted model for any covariate values, with pointwise confidence limits
+(`predict()`). This shows the size of covariate effects also for
+transformations in which the coefficients have no direct interpretation.
+
+In both cases, subjects who experience the competing (terminal) event are
+incorporated in the risk set, akin to a cure fraction, and their unobserved
+censoring times are accounted for by inverse probability of censoring weighting (IPCW). This gives consistent
 and direct predictions of the cumulative incidence and of the marginal mean,
-respectively. Approaches that remove these subjects from the risk set, as if
-they were censored, model the cumulative incidence or the mean conditional on
-being free of the competing event, which is biased for the marginal
-quantity. The transformation can be chosen by the profile log-likelihood, AIC
-and Takeuchi's information criterion (TIC).
+respectively.
 
 | Models | Link function G(x) | Special cases |
 |-------|---------------------|---------------|
