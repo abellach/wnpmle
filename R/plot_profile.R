@@ -4,17 +4,13 @@
 # without refitting.
 #
 # Two layouts:
-#   "panels": logarithmic (r) left and Box-Cox (rho) right, side by side with a
-#             common y-axis, as in Bellach, Kosorok, Rueschendorf and Fine
-#             (2019, Figure 2). Default for type = "cmprsk".
-#   "joint":  both families on one axis, r to the left and rho to the right of
-#             zero, as in Bellach and Kosorok (2026). Default for recurrent events.
-# The criteria are shown on the log-likelihood scale relative to their own
-# optimum (-Delta AIC / 2 and -Delta TIC / 2; 0 = best), with a dotted line
-# at -1 (a difference of 2 in AIC or TIC). Curves are natural splines through
-# the grid points; the limits at zero are added where they are known
-# (rho -> 0 is log r = 1; r -> 0 is Box-Cox rho = 1). One filled triangle
-# marks the overall optimum; the legend goes to the emptiest corner.
+#   "joint" (default): as Figure 2 of Bellach and Kosorok (2026): logarithmic r
+#             to the left and Box-Cox rho to the right of zero, relative
+#             log-likelihood (-Delta AIC / 2 dashed with open circles,
+#             -Delta TIC / 2 solid with filled circles), natural splines through
+#             the grid points extended to zero (rho -> 0 is log r = 1, r -> 0 is
+#             Box-Cox rho = 1), dotted line at -1.
+#   "panels": logarithmic and Box-Cox side by side with a common y-axis.
 # ============================================================================
 
 # natural spline through the finite grid points (straight lines if < 4 points)
@@ -164,53 +160,66 @@
     return(invisible(NULL))
   }
 
-  # ---- joint layout: one panel, r to the left and rho to the right of 0 ----
-  oldpar <- par(mar = c(4, 4.2, 2.5, 0.8), mgp = c(2.4, 0.7, 0), tcl = -0.3)
-  on.exit(par(oldpar), add = TRUE)
-  max_r   <- max(main_log$x, na.rm = TRUE)
-  max_rho <- max(main_BC$x,  na.rm = TRUE)
-  xlim    <- c(-max_r, max_rho)
-  plot(NA, xlim = xlim, ylim = ylim, xlab = "", ylab = ylab, xaxt = "n",
-       xaxs = "i")                               # curves reach the left/right edge
-  ref_lines()
-  abline(v = 0, lty = 3, col = "grey45")
-  sm <- function(cv, sgn) { s <- .smooth_curve(cv$x, cv$y); s$x <- sgn * s$x; s }
+  # ---- joint layout: as Figure 2 of Bellach and Kosorok (2026) ----
+  # logarithmic r to the left (pmax -> 0), Box-Cox rho to the right (0 -> pmax);
+  # AIC dashed with open circles, TIC solid with filled circles; points at
+  # r = 1 (= rho = 0) and rho = 1 (= r = 0); dotted line at -1
+  pmax <- max(c(r_grid, rho_grid), na.rm = TRUE)
+  yA_log <- if (has_tic) s_log else m_log;  yA_BC <- if (has_tic) s_BC else m_BC
+  yT_log <- if (has_tic) m_log else NULL;   yT_BC <- if (has_tic) m_BC else NULL
+  k_po <- i_r1; k_gl <- i_rho1
+  ylo  <- min(-6, floor(min(c(yA_log, yA_BC, yT_log, yT_BC), na.rm = TRUE)))
+  xlim <- c(-(pmax + 0.4), pmax + 0.2)
+  plot(NA, xlim = xlim, ylim = c(ylo, 0), xaxt = "n",
+       xlab = "Transformation parameter", ylab = "Log-likelihood (relative)")
+  step <- .axis_step(pmax)
+  tk   <- seq(-floor(pmax / step + 1e-8) * step, floor(pmax / step + 1e-8) * step, by = step)
+  axis(1, at = tk, labels = abs(round(tk, 2)))
+  mtext("Logarithmic, r", side = 3, line = 0.3, at = -pmax / 2, cex = 1)
+  mtext(expression("Box-Cox, " * rho), side = 3, line = 0.3, at = pmax / 2, cex = 1)
+  abline(v = 0, lty = 3, col = "grey70")
+  abline(h = -1, lty = 3, col = "grey50")
+  curve2 <- function(xg, y, y0, sgn, lty) {      # natural spline, extended to 0
+    xx <- c(sgn * xg, if (is.finite(y0)) 0)
+    yy <- c(y, if (is.finite(y0)) y0)
+    ok <- is.finite(xx) & is.finite(yy); xx <- xx[ok]; yy <- yy[ok]
+    o  <- order(xx); xx <- xx[o]; yy <- yy[o]
+    if (length(xx) >= 4 && !anyDuplicated(xx))
+      lines(stats::spline(xx, yy, n = 300, method = "natural"), lwd = 2, lty = lty)
+    else lines(xx, yy, lwd = 2, lty = lty)
+  }
+  at1 <- function(y, k) if (length(k) == 1) y[k] else NA
+  curve2(r_grid,   yA_log, at1(yA_BC, k_gl), -1, 2)
+  curve2(rho_grid, yA_BC,  at1(yA_log, k_po), 1, 2)
   if (has_tic) {
-    lines(sm(sec_log, -1), col = col_sec, lwd = 1.5)
-    lines(sm(sec_BC,   1), col = col_sec, lwd = 1.5)
+    curve2(r_grid,   yT_log, at1(yT_BC, k_gl), -1, 1)
+    curve2(rho_grid, yT_BC,  at1(yT_log, k_po), 1, 1)
   }
-  lines(sm(main_log, -1), col = col_main, lwd = 2)
-  lines(sm(main_BC,   1), col = col_main, lwd = 2)
-  # x-axis: r to the left, rho to the right; zero only once
-  tl <- pretty(c(0, max_r));   tl <- tl[tl > 0 & tl <= max_r + 1e-8]
-  tr <- pretty(c(0, max_rho)); tr <- tr[tr > 0 & tr <= max_rho + 1e-8]
-  axis(1, at = c(-rev(tl), 0, tr), labels = c(rev(tl), 0, tr))
-  mtext("r",             side = 1, at = -0.5 * max_r,   line = 2.4)
-  mtext(expression(rho), side = 1, at =  0.5 * max_rho, line = 2.4)
-  mtext("Logarithmic transformation", side = 3, at = -0.5 * max_r,   line = 0.6)
-  mtext("Box-Cox transformation",     side = 3, at =  0.5 * max_rho, line = 0.6)
   if (mark_points) {
-    if (is.finite(y_r1)) {
-      points(-1, y_r1, pch = 16)
-      text(-1, y_r1, labels = "r = 1", pos = 1, offset = 0.7, xpd = NA)
+    pts <- function(xp, yA, yT) {                 # hollow = AIC, filled = TIC
+      if (is.finite(yA)) points(xp, yA, pch = 1,  cex = 1.2)
+      if (has_tic && is.finite(yT)) points(xp, yT, pch = 19, cex = 1.2)
     }
-    if (is.finite(y_rho1)) {
-      points(1, y_rho1, pch = 1, cex = 1.4)
-      text(1, y_rho1, labels = expression(rho == 1), pos = 4, offset = 0.8, xpd = NA)
+    po_A <- at1(yA_log, k_po); po_T <- if (has_tic) at1(yT_log, k_po) else NA
+    gl_A <- at1(yA_BC,  k_gl); gl_T <- if (has_tic) at1(yT_BC,  k_gl) else NA
+    pts(-1, po_A, po_T); pts(0, gl_A, gl_T); pts(0, po_A, po_T); pts(1, gl_A, gl_T)
+    lab_y <- function(yT, yA) if (has_tic && is.finite(yT)) yT else yA
+    if (is.finite(po_A)) {
+      text(-1, lab_y(po_T, po_A), expression(r == 1), pos = 2, offset = 0.5, cex = 0.85)
+      text( 0, po_A, expression(rho == 0), pos = 4, offset = 0.9, cex = 0.85)
     }
-  }
-  if (best_fam > 0) {
-    o  <- if (best_fam == 1) o_log else o_BC
-    xo <- if (best_fam == 1) -o[1] else o[1]
-    points(xo, o[2], pch = 17, cex = 1.2)
-    text(xo, o[2], labels = .opt_label(best_fam, o[1]), pos = 3, offset = 0.7,
-         xpd = NA)
+    if (is.finite(gl_A)) {
+      text( 0, lab_y(gl_T, gl_A), expression(r == 0), pos = 2, offset = 0.6, cex = 0.85)
+      text( 1, lab_y(gl_T, gl_A), expression(rho == 1), pos = 4, offset = 0.6, cex = 0.85)
+    }
   }
   if (legend) {
-    cvs <- c(list(sm(main_log, -1), sm(main_BC, 1)),
-             if (has_tic) list(sm(sec_log, -1), sm(sec_BC, 1)))
-    xs <- unlist(lapply(cvs, `[[`, "x")); ys <- unlist(lapply(cvs, `[[`, "y"))
-    draw_legend(.free_corner(xs, ys, xlim, ylim)$corner)
+    if (has_tic)
+      graphics::legend("bottomleft", c("AIC", "TIC"), lty = c(2, 1), pch = c(1, 19),
+                       lwd = 2, seg.len = 4, bty = "n", inset = 0.01)
+    else
+      graphics::legend("bottomleft", main_label, lty = 2, pch = 1,
+                       lwd = 2, seg.len = 4, bty = "n", inset = 0.01)
   }
   invisible(NULL)
 }
@@ -231,7 +240,10 @@
 #'   \code{TRUE}), or on the log-likelihood scale.
 #' @param show_loglik Logical; for results of \code{plot_tic()}, also show
 #'   AIC (default \code{TRUE}).
-#' @param mark_points,legend,file,width,height As in \code{\link{plot_loglik}}.
+#' @param mark_points,legend,file As in \code{\link{plot_loglik}}.
+#' @param width,height Size of the PDF in inches; default 3.6 x 2.8 (with
+#'   pointsize 9, as in Bellach and Kosorok, 2026) for \code{layout = "joint"}
+#'   and 7 x 4.5 for \code{"panels"}.
 #' @param ... Ignored.
 #' @return \code{x}, invisibly.
 #' @examples
@@ -246,15 +258,21 @@
 plot.wnpmle_profile <- function(x, layout = NULL, relative = TRUE,
                                 show_loglik = TRUE, mark_points = TRUE,
                                 legend = TRUE, file = NULL, width = NULL,
-                                height = 4.5, ...) {
+                                height = NULL, ...) {
   if (is.null(layout)) layout <- "joint"
-  if (is.null(width)) width <- if (layout == "panels") 7 else 6
+  if (is.null(width))  width  <- if (layout == "panels") 7 else 3.6
+  if (is.null(height)) height <- if (layout == "panels") 4.5 else 2.8
   lg <- x[x$model == "log", ];    bc <- x[x$model == "boxcox", ]
   has_tic <- "penalty" %in% names(x) && show_loglik
   corr <- function(d) d$loglik - (d$penalty - d$p)       # = p - TIC / 2
   if (!is.null(file)) {
-    grDevices::pdf(file, width = width, height = height, useDingbats = FALSE)
+    grDevices::pdf(file, width = width, height = height, useDingbats = FALSE,
+                   pointsize = if (layout == "joint") 9 else 12)
     on.exit(grDevices::dev.off(), add = TRUE)
+  }
+  if (layout == "joint") {                       # margins as in the paper figure
+    op <- par(mar = c(3.2, 3.2, 1.6, 0.6), mgp = c(2, 0.6, 0))
+    on.exit(par(op), add = TRUE)
   }
   if ("penalty" %in% names(x)) {
     .draw_profile(lg$param, bc$param,

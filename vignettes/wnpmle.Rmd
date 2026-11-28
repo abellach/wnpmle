@@ -18,16 +18,16 @@ knitr::opts_chunk$set(
 
 ## Overview
 
-The `wnpmle` package provides regression modeling for the marginal mean
-intensity of recurrent events in the presence of a competing terminal event
-for two large classes of semiparametric transformation models. The marginal
-mean intensity has a one-to-one correspondence with the marginal mean.
+The `wnpmle` package provides regression modeling for the marginal rate of
+recurrent events in the presence of a competing terminal event for two large
+classes of semiparametric transformation models. The marginal rate has a
+one-to-one correspondence with the marginal mean.
 Covariate effects are therefore directly interpretable with regard to the
 expected number of recurrences. Estimation is based on the weighted
 nonparametric maximum likelihood estimator (wNPMLE) by Bellach and Kosorok
 (2026), which extends the weighted NPMLE for competing risks (Bellach et al.,
-2019), and model selection is facilitated by the profile log-likelihood and
-the AIC.
+2019), and model selection is facilitated by the profile log-likelihood, AIC
+and Takeuchi's information criterion (TIC).
 
 Subjects who experience the terminal event remain in a pseudo-risk set, akin
 to a cure fraction, and their unobserved censoring times are accounted for by
@@ -94,56 +94,59 @@ fit_bladder
 
 The readmission data (Gonzalez et al., 2005) contain repeated hospital
 readmissions of 403 patients after surgery for colorectal cancer, with death
-as competing terminal event. `readmission_prep()` returns one row per
-readmission (status 1) and one final row per patient, either death
-(status 2) or censoring (status 0). Time is measured in days since surgery.
+as competing terminal event (109 deaths, 27%). `readmission_prep()` returns
+one row per readmission (status 1) and a final row for death (status 2) or
+censoring (status 0). Time is measured in days since surgery. The covariates
+chemotherapy, sex, Dukes' tumor stage and the Charlson comorbidity index are
+taken at baseline. This is the analysis of Bellach and Kosorok (2026), with
+follow-up until the end of the study.
 
 ```{r readmission-data}
-rdata <- readmission_prep(tau = 1460)
+rdata <- readmission_prep()
 head(rdata)
 table(rdata$status)
 ```
 
-The covariates are chemotherapy, sex, Dukes' tumor stage and the Charlson
-comorbidity index. For our analysis we set $\tau = 4$ years (1460 days):
-readmissions after $\tau$ are removed and patients still under observation
-are censored at $\tau$. At $\tau$, 25% of the patients are still followed and
-98% of the readmissions have occurred, while beyond $\tau$ the number of
-patients at risk drops rapidly (21 patients at 5 years).
-
 ### Choosing the transformation
 
-`plot_loglik()` plots the profile log-likelihood over a grid of
-transformation parameters for both model classes, with $r$ (logarithmic) on
-the left and $\rho$ (Box-Cox) on the right. The open circle marks the
-Ghosh–Lin model ($\rho = 1$), the filled circle the proportional odds model
-($r = 1$).
+`plot_tic()` fits both model classes over a grid of transformation
+parameters and plots AIC and TIC, with the logarithmic models ($r$) to the
+left and the Box-Cox models ($\rho$) to the right of the dotted line at zero.
+Both criteria are shown relative to their optimum ($-\Delta\mathrm{AIC}/2$,
+dashed, and $-\Delta\mathrm{TIC}/2$, solid; 0 is best); the dotted line at
+$-1$ marks a difference of 2. All transformations have the same number of
+parameters, so AIC compares log-likelihoods only, whereas the TIC penalty
+accounts for the dependence within patients and the estimated inverse
+probability of censoring weights, and can differ between transformations.
+The two classes meet at zero: $r \to 0$ is the Ghosh–Lin model ($\rho = 1$)
+and $\rho \to 0$ the proportional odds model ($r = 1$); these models are
+marked by points (open for AIC, filled for TIC).
 
-```{r loglik-plot, eval = FALSE}
-plot_loglik(
+The grid below is that of Bellach and Kosorok (2026): steps of 0.1, refined
+around the optimum. Every grid point needs a fit with sandwich standard
+errors, so the grid search takes several minutes. The results are returned
+invisibly; saved, they can be plotted again with `plot()` without refitting.
+
+```{r tic-plot, eval = FALSE}
+res <- plot_tic(
   Surv(time, status) ~ chemo + sex + dukes + charlson,
   data     = rdata,
   id       = "id",
-  tau      = 1460,
-  rho_grid = seq(0.05, 1.2, by = 0.05),
-  r_grid   = seq(0.05, 1.2, by = 0.05)
+  rho_grid = sort(unique(round(c(seq(0.1, 1.2, by = 0.1), seq(0.28, 0.46, by = 0.01)), 2))),
+  r_grid   = sort(unique(round(c(seq(0.1, 1.2, by = 0.1), seq(0.30, 0.48, by = 0.01)), 2)))
 )
+plot(res, file = "tic_readmission.pdf")      # redraws the figure without refitting
 ```
 
-```{r loglik-figure, echo = FALSE, out.width = "85%", fig.align = "center"}
-knitr::include_graphics("loglik_readmission.png")
+```{r tic-figure, echo = FALSE, out.width = "70%", fig.align = "center"}
+knitr::include_graphics("tic_readmission.png")
 ```
 
-The maxima are at $\hat\rho \approx 0.85$ and $\hat r \approx 0.15$, both
-close to the Ghosh–Lin model. The exact optima can be found with
-`optimize()`:
-
-```{r optimize, eval = FALSE}
-f <- function(p) wnpmle_fit(Surv(time, status) ~ chemo + sex + dukes + charlson,
-                            data = rdata, id = "id", model = "boxcox", rho = p,
-                            tau = 1460, se = "none")$loglik
-optimize(f, interval = c(0.2, 1), maximum = TRUE)
-```
+TIC selects the Box–Cox model with $\hat\rho = 0.37$ and the logarithmic
+model with $\hat r = 0.39$, which are practically equivalent. The Ghosh–Lin
+model ($\rho = 1$) is 3.67 TIC units worse and is therefore not supported by
+TIC, whereas AIC, which ignores the dependence within patients and the
+estimated weights, does not distinguish it from the best model.
 
 ### Fitting the selected model
 
@@ -153,35 +156,20 @@ fit_rd <- wnpmle_fit(
   data  = rdata,
   id    = "id",
   model = "boxcox",
-  rho   = 0.85,
-  tau   = 1460,
+  rho   = 0.37,
   se    = "sandwich_adj"
 )
 summary(fit_rd)
+TIC(fit_rd)
 ```
-
-Comparison with the Ghosh–Lin and proportional odds models:
-
-```{r compare}
-fit_gl <- wnpmle_fit(Surv(time, status) ~ chemo + sex + dukes + charlson,
-                     data = rdata, id = "id", model = "boxcox", rho = 1,
-                     tau = 1460, se = "none")
-fit_po <- wnpmle_fit(Surv(time, status) ~ chemo + sex + dukes + charlson,
-                     data = rdata, id = "id", model = "log", rho = 1,
-                     tau = 1460, se = "none")
-sapply(list(boxcox_0.85 = fit_rd, ghosh_lin = fit_gl, prop_odds = fit_po), AIC)
-```
-
-In the selected model, chemotherapy, sex and Dukes' stage D have a
-significant effect on the expected number of readmissions.
 
 A positive coefficient increases and a negative coefficient decreases the
-expected number of recurrences at all times. In the Ghosh–Lin model
+expected number of readmissions at all times. In the Ghosh–Lin model
 ($\rho = 1$), $\exp(\beta)$ is the ratio of the marginal means; in the
 proportional odds model ($r = 1$), $\exp(\beta)$ is the ratio of
 $\exp(\mu(t)) - 1$, where $\mu(t)$ is the marginal mean. For other
 transformation models, the size of the effect depends on time and is best
-illustrated with `predict()`, as shown below.
+illustrated with `predict()`.
 
 ### Cumulative baseline mean
 
@@ -197,33 +185,85 @@ lines(bl$time, bl$lower, type = "s", lty = 2, col = "grey50")
 lines(bl$time, bl$upper, type = "s", lty = 2, col = "grey50")
 ```
 
-### Prediction
+### Prediction, and the role of the terminal event
 
-`predict()` gives the marginal mean with pointwise 95% confidence limits at
-new covariate values, here for a man with Dukes' stage C and Charlson index 0,
-with and without chemotherapy.
+`predict()` gives the marginal mean at new covariate values. The figure
+compares, for a man with Dukes' stage D and Charlson index $\ge 3$, without
+and with chemotherapy, the expected number of readmissions within three years
+under the selected model ($\rho = 0.37$), under the Ghosh–Lin model
+($\rho = 1$), under the Zeng–Lin model, which treats death as censoring and
+thus estimates the mean conditional on survival, and under a negative
+binomial model for the number of readmissions per year of follow-up.
 
-```{r predict}
-newdat <- data.frame(chemo    = c("NonTreated", "Treated"),
-                     sex      = "Male",
-                     dukes    = "C",
-                     charlson = "0")
-pred <- predict(fit_rd, newdata = newdat, times = seq(0, 1460, by = 7))
-head(pred)
+```{r predict, fig.width = 7.5, fig.height = 3.5}
+tau_plot <- 365 * 3
+newd <- data.frame(chemo    = factor(c("NonTreated", "Treated"), levels = levels(rdata$chemo)),
+                   sex      = factor("Male", levels = levels(rdata$sex)),
+                   dukes    = factor("D",    levels = levels(rdata$dukes)),
+                   charlson = factor("3",    levels = levels(rdata$charlson)))
+form <- Surv(time, status) ~ chemo + sex + dukes + charlson
 
-plot(pred$time, pred$mu_1, type = "n",
-     xlab = "Days since surgery",
-     ylab = "Marginal mean number of readmissions",
-     ylim = range(pred[, -1]))
-polygon(c(pred$time, rev(pred$time)), c(pred$lower_1, rev(pred$upper_1)),
-        col = adjustcolor("black", 0.12), border = NA)
-polygon(c(pred$time, rev(pred$time)), c(pred$lower_2, rev(pred$upper_2)),
-        col = adjustcolor("firebrick", 0.15), border = NA)
-lines(pred$time, pred$mu_1, type = "s", lwd = 2)
-lines(pred$time, pred$mu_2, type = "s", lwd = 2, lty = 2, col = "firebrick")
-legend("topleft", legend = c("No chemotherapy", "Chemotherapy"),
-       lty = c(1, 2), col = c("black", "firebrick"), lwd = 2, bty = "n")
+fit_gl <- wnpmle_fit(form, data = rdata, id = "id", model = "boxcox", rho = 1, se = "none")
+rd_zl  <- transform(rdata, status = ifelse(status == 2, 0L, status))   # death as censoring
+fit_zl <- wnpmle_fit(form, data = rd_zl, id = "id", model = "boxcox", rho = 1, se = "none")
+
+curve_pred <- function(f) {
+  tt <- c(0, sort(unique(f$event_times[f$event_times <= tau_plot])))
+  predict(f, newdata = newd, times = tt, conf_int = FALSE)
+}
+cur <- list(zl = curve_pred(fit_zl), gl = curve_pred(fit_gl), sel = curve_pred(fit_rd))
+
+# negative binomial model for the number of readmissions per year
+s <- rdata[!duplicated(rdata$id), c("id", "chemo", "sex", "dukes", "charlson")]
+s$events   <- as.numeric(tapply(rdata$status == 1, rdata$id, sum)[as.character(s$id)])
+s$pt_years <- as.numeric(tapply(rdata$time, rdata$id, max)[as.character(s$id)]) / 365.25
+s <- subset(s, pt_years > 0)
+fit_nb  <- MASS::glm.nb(events ~ chemo + sex + dukes + charlson + offset(log(pt_years)), data = s)
+rate_nb <- predict(fit_nb, newdata = cbind(newd, pt_years = 1), type = "response")
+
+lines_ext <- function(t, y, ...) lines(c(t, tau_plot), c(y, tail(y, 1)), type = "s", ...)
+ymax <- 1.12 * max(rate_nb * tau_plot / 365.25, unlist(lapply(cur, function(p) c(p$mu_1, p$mu_2))))
+op <- par(mfrow = c(1, 2))
+for (k in 1:2) {
+  par(mar = if (k == 1) c(3.5, 3.8, 2, 0.1) else c(3.5, 0.1, 2, 0.5),
+      mgp = c(1.8, 0.4, 0), tcl = -0.25)
+  plot(NA, xlim = c(0, tau_plot), ylim = c(0, ymax), xaxs = "i", yaxs = "i",
+       xlab = "Time in days", ylab = if (k == 1) "Predicted marginal mean" else "",
+       main = c("No chemotherapy", "Chemotherapy")[k], axes = FALSE)
+  axis(1, at = seq(0, 1000, 200)); if (k == 1) axis(2); box()
+  tt <- seq(0, tau_plot, 1)
+  lines(tt, rate_nb[k] * tt / 365.25, lwd = 2, lty = 3)
+  lines_ext(cur$zl$time,  cur$zl[[paste0("mu_", k)]],  lwd = 2, lty = 2)
+  lines_ext(cur$gl$time,  cur$gl[[paste0("mu_", k)]],  lwd = 2, lty = 4)
+  lines_ext(cur$sel$time, cur$sel[[paste0("mu_", k)]], lwd = 2, lty = 1)
+  if (k == 1) legend("topleft", bty = "n", cex = 0.7, lwd = 2, seg.len = 2.5,
+                     lty = c(3, 2, 4, 1),
+                     legend = c("negative binomial", "Zeng-Lin, rho = 1",
+                                "pseudo-likelihood, rho = 1",
+                                "pseudo-likelihood, rho = 0.37"))
+}
+par(op)
 ```
+
+Treating death as censoring (Zeng–Lin) and the negative binomial model, which
+uses only the time under observation, overestimate the expected number of
+readmissions, because patients who die cannot be readmitted. The
+pseudo-likelihood estimator keeps them in a pseudo-risk set and estimates the
+marginal mean in the presence of death.
+
+---
+
+## Competing risks
+
+With `type = "cmprsk"`, `wnpmle_fit()` fits the weighted NPMLE for the
+subdistribution of a competing risk (Bellach et al., 2019) in the same two
+classes of transformation models; the Box-Cox model with $\rho = 1$ is the
+Fine–Gray model. The data have one row per subject, with status 1 for the
+event of interest, 2 for the competing event and 0 for censoring.
+`predict()` then returns cumulative incidences, and `plot_tic()` and
+`plot_loglik()` work in the same way. An example with the liver transplant
+waiting-list data `survival::transplant` is given in `?wnpmle_fit`; a full
+section follows in a later version.
 
 ---
 
@@ -250,16 +290,18 @@ sets.
 | `coef(fit)` | Named coefficient vector |
 | `vcov(fit)` | Full variance-covariance matrix for (beta, Lambda) |
 | `logLik(fit)`, `AIC(fit)`, `BIC(fit)` | Log-likelihood and information criteria |
+| `TIC(fit)` | Takeuchi's information criterion |
 | `baseline(fit)` | Cumulative baseline mean with pointwise confidence limits |
 | `predict(fit, newdata)` | Marginal mean at new covariate values |
-| `plot_loglik()` | Profile log-likelihood over the transformation parameter |
+| `plot_loglik()`, `plot_tic()` | AIC and TIC over the transformation parameter |
+| `plot(res)` | Redraw the results of `plot_loglik()` or `plot_tic()` without refitting |
 | `bladder_prep()`, `readmission_prep()` | Example data sets |
 
 ---
 
 ## References
 
-Bellach, A. and Kosorok, M.R. (2026). Weighted NPMLE for the marginal mean of recurrent events with a competing terminal event. *arXiv preprint* arXiv:2605.25934. [doi:10.48550/arXiv.2605.25934](https://doi.org/10.48550/arXiv.2605.25934).
+Bellach, A. and Kosorok, M.R. (2026). Pseudo-likelihood regression for the marginal rate of recurrent events with a competing terminal event. *arXiv preprint* arXiv:2605.25934. [doi:10.48550/arXiv.2605.25934](https://doi.org/10.48550/arXiv.2605.25934).
 
 Bellach, A., Kosorok, M.R., Rüschendorf, L. and Fine, J.P. (2019). Weighted NPMLE for the subdistribution of a competing risk. *Journal of the American Statistical Association*, 114(525), 259–270. [doi:10.1080/01621459.2017.1401540](https://doi.org/10.1080/01621459.2017.1401540).
 

@@ -165,18 +165,18 @@ BIC.wnpmle <- function(object, ...) {
 #' @param layout \code{"joint"} (default: one panel, logarithmic left and
 #'   Box-Cox right of a dotted line at zero, where the families meet) or
 #'   \code{"panels"} (two panels side by side with a common y-axis).
-#' @param legend Logical; add a legend (default \code{TRUE}). It is placed in
-#'   the emptiest corner. A filled triangle marks the optimum. The curves are
+#' @param legend Logical; add a legend (default \code{TRUE}). The curves are
 #'   shown relative to their optimum (0 = best; \eqn{-\Delta\mathrm{AIC}/2}),
 #'   with a dotted line at -1, i.e. a difference of 2 in AIC; all
 #'   transformations have the same number of parameters, so the largest
-#'   log-likelihood is the smallest AIC.
+#'   log-likelihood is the smallest AIC. The layout \code{"joint"} is that of
+#'   Figure 2 in Bellach and Kosorok (2026).
 #' @param file Optional path to save the plot as a PDF (e.g.
 #'   \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 #'   current device.
-#' @param width,height Size of the PDF in inches (default width 7 for
-#'   \code{layout = "panels"}, 6 for \code{"joint"}; height 4.5); only used
-#'   when \code{file} is given.
+#' @param width,height Size of the PDF in inches; default 3.6 x 2.8 (pointsize
+#'   9, as Figure 2 of Bellach and Kosorok, 2026) for \code{layout = "joint"},
+#'   7 x 4.5 for \code{"panels"}; only used when \code{file} is given.
 #' @param verbose Logical; print progress (default \code{TRUE}).
 #' @param ... Additional arguments passed to \code{\link{wnpmle_fit}}.
 #'
@@ -205,7 +205,7 @@ plot_loglik <- function(formula, data, id = "id",
                         legend      = TRUE,
                         file        = NULL,
                         width       = NULL,
-                        height      = 4.5,
+                        height      = NULL,
                         verbose     = TRUE,
                         ...) {
 

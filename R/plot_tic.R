@@ -1,16 +1,15 @@
 #' Takeuchi information criterion over the transformation parameter
 #'
 #' Fits the Box-Cox and logarithmic transformation models over grids of the
-#' transformation parameter and plots the TIC-corrected log-likelihood
-#' \eqn{\ell - \{\mathrm{tr}(\mathcal{I}_n^{-1}\widehat\Sigma_n) - p\} = p - \mathrm{TIC}/2}
-#' (see \code{\link{TIC}}; black), in the same layouts and on the same scale as
-#' \code{\link{plot_loglik}}: higher is better, and the maximum (filled
-#' triangle) is the model with the smallest TIC. The ordinary log-likelihood
-#' is added in grey. \eqn{r \to 0} and \eqn{\rho = 1} give the Ghosh-Lin
-#' model (the Fine-Gray model for \code{type = "cmprsk"}), and
-#' \eqn{\rho \to 0} and \eqn{r = 1} the proportional odds model. Further
-#' arguments such as \code{type = "cmprsk"} are passed to
-#' \code{\link{wnpmle_fit}} via \code{...}.
+#' transformation parameter and plots TIC and AIC on the log-likelihood scale,
+#' relative to their optimum: \eqn{-\Delta\mathrm{TIC}/2} (solid, filled
+#' circles) and \eqn{-\Delta\mathrm{AIC}/2} (dashed, open circles), as in
+#' Figure 2 of Bellach and Kosorok (2026); see \code{\link{TIC}}. The maximum
+#' of the solid curve is the model with the smallest TIC. \eqn{r \to 0} and
+#' \eqn{\rho = 1} give the Ghosh-Lin model (the Fine-Gray model for
+#' \code{type = "cmprsk"}), and \eqn{\rho \to 0} and \eqn{r = 1} the
+#' proportional odds model. Further arguments such as \code{type = "cmprsk"}
+#' are passed to \code{\link{wnpmle_fit}} via \code{...}.
 #'
 #' Every grid point needs a fit with the censoring-corrected sandwich and a
 #' fit with the inverse Fisher information, so this is much slower than
@@ -49,7 +48,7 @@ plot_tic <- function(formula, data, id = "id",
                      legend      = TRUE,
                      file        = NULL,
                      width       = NULL,
-                     height      = 4.5,
+                     height      = NULL,
                      verbose     = TRUE,
                      ...) {
 

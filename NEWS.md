@@ -13,18 +13,20 @@
   same layout as `plot_loglik()`. Both work for recurrent events and
   competing risks; the penalty is stored in the fit, so no second fit is
   needed.
-* `plot_loglik()` and `plot_tic()` have a new look: AIC and TIC are shown
-  relative to their optimum (0 = best, dotted line at -1, i.e. a difference
-  of 2), as smooth curves (natural splines through the grid points), with one
-  filled triangle at the overall optimum and the legend in the emptiest
-  corner. New argument `layout`: `"panels"` (logarithmic and Box-Cox side by
-  side with a common y-axis, as in Bellach et al., 2019; default for
-  competing risks) or `"joint"` (both families on one axis; default for
-  recurrent events). Both functions now return an object of class
-  `"wnpmle_profile"`; `plot()` redraws it without refitting. For competing
-  risks the printed table says "Fine-Gray" instead of "Ghosh-Lin", and the
-  plots no longer fail in a small RStudio plot pane ("invalid value
-  specified for graphical parameter pin").
+* `plot_loglik()` and `plot_tic()` draw AIC and TIC relative to their optimum
+  in the layout of Figure 2 of Bellach and Kosorok (2026): logarithmic models
+  to the left and Box-Cox models to the right of zero, AIC dashed with open
+  circles, TIC solid with filled circles, smooth curves (natural splines
+  through the grid points) and a dotted line at -1 (a difference of 2).
+  `layout = "panels"` shows the two families side by side. Both functions
+  return an object of class `"wnpmle_profile"`; `plot()` redraws it without
+  refitting. For competing risks the printed table says "Fine-Gray" instead
+  of "Ghosh-Lin", and the plots no longer fail in a small RStudio plot pane.
+* `readmission_prep()` now takes all covariates at baseline (the first record
+  of each patient), as in Bellach and Kosorok (2026), and no longer adds a
+  censoring row when the follow-up of a surviving patient ends with a
+  readmission. Results for the readmission data therefore differ slightly
+  from version 0.1.3.
 * `logLik()`, `AIC()` and `BIC()` now count the baseline jumps as
   parameters (`df` = number of coefficients + number of jumps). Differences
   between models fitted to the same data are unchanged.
