@@ -32,8 +32,7 @@
 #' \donttest{
 #'   dat <- bladder_prep()
 #'   res <- plot_tic(Surv(time, status) ~ treat + num + size, data = dat,
-#'                   id = "id", rho_grid = seq(0.2, 1.2, by = 0.2),
-#'                   r_grid = seq(0.2, 1.2, by = 0.2))
+#'                   id = "id", rho_grid = c(0.5, 1), r_grid = c(0.5, 1))
 #'   res
 #' }
 #'

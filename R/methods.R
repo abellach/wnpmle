@@ -171,8 +171,11 @@ BIC.wnpmle <- function(object, ...) {
 #' \donttest{
 #' bdata <- bladder_prep()
 #' bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
+#' # a coarse grid keeps the example short; use finer grids in practice
 #' plot_loglik(Surv(time, status) ~ treat + num + size,
-#'             data = bdata_clean, id = "id")
+#'             data = bdata_clean, id = "id",
+#'             rho_grid = seq(0.2, 1.2, by = 0.2),
+#'             r_grid   = seq(0.2, 1.2, by = 0.2))
 #' }
 #' @export
 plot_loglik <- function(formula, data, id = "id",
