@@ -1,6 +1,8 @@
 ---
 title: "Getting Started with wnpmle"
-output: rmarkdown::html_vignette
+output:
+  rmarkdown::html_vignette:
+    toc: true
 vignette: >
   %\VignetteIndexEntry{Getting Started with wnpmle}
   %\VignetteEngine{knitr::rmarkdown}
