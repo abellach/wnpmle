@@ -13,6 +13,11 @@
   same layout as `plot_loglik()`. Both work for recurrent events and
   competing risks; the penalty is stored in the fit, so no second fit is
   needed.
+* `plot_loglik()` and `plot_tic()`: filled triangles mark the optimum of each
+  family, and a legend explains the lines (new argument `legend_pos`). The
+  printed table says "Fine-Gray" instead of "Ghosh-Lin" for competing risks,
+  the axis ticks adapt to the grid, and the plots no longer fail in a small
+  RStudio plot pane ("invalid value specified for graphical parameter pin").
 * `logLik()`, `AIC()` and `BIC()` now count the baseline jumps as
   parameters (`df` = number of coefficients + number of jumps). Differences
   between models fitted to the same data are unchanged.

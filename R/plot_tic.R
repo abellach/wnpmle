@@ -22,6 +22,9 @@
 #' @param r_grid Logarithmic parameter values (default \code{seq(0.05, 1.2, by = 0.05)}).
 #' @param show_loglik Logical; if \code{TRUE} (default), the ordinary
 #'   log-likelihood (as in \code{\link{plot_loglik}}) is added in grey.
+#' @param legend_pos Position of the legend, as in \code{\link[graphics]{legend}}
+#'   (default \code{"bottom"}); \code{NULL} for no legend. Filled triangles
+#'   mark the smallest TIC in each family.
 #'
 #' @return A data frame with columns \code{model}, \code{param}, \code{loglik},
 #'   \code{penalty}, \code{p}, \code{AIC} and \code{TIC}, invisibly.
@@ -43,6 +46,7 @@ plot_tic <- function(formula, data, id = "id",
                      tau         = NULL,
                      mark_points = TRUE,
                      show_loglik = TRUE,
+                     legend_pos  = "bottom",
                      file        = NULL,
                      width       = 6,
                      height      = 4.5,
@@ -149,6 +153,27 @@ plot_tic <- function(formula, data, id = "id",
     points(rho_grid.new[i_rho1], tic_BC.new[i_rho1], pch = 1, cex = 1.5)
     text(rho_grid.new[i_rho1], tic_BC.new[i_rho1], labels = expression(rho == 1),
          pos = 3, offset = 0.9, xpd = NA)
+  }
+
+  # smallest TIC in each family (= largest TIC-corrected log-likelihood)
+  if (any(is.finite(cl_log))) {
+    k <- which.max(cl_log); points(-r_grid[k], cl_log[k], pch = 17, cex = 1.1)
+  }
+  if (any(is.finite(cl_BC))) {
+    k <- which.max(cl_BC);  points(rho_grid[k], cl_BC[k], pch = 17, cex = 1.1)
+  }
+
+  if (!is.null(legend_pos)) {
+    if (show_loglik) {
+      legend(legend_pos, inset = 0.02, bty = "n", cex = 0.8,
+             legend = c("TIC (shown as p - TIC/2)", "Log-likelihood (AIC)", "Smallest TIC"),
+             col = c("black", "grey60", "black"), lwd = c(2, 1.5, NA),
+             pch = c(NA, NA, 17))
+    } else {
+      legend(legend_pos, inset = 0.02, bty = "n", cex = 0.8,
+             legend = c("TIC (shown as p - TIC/2)", "Smallest TIC"),
+             col = "black", lwd = c(2, NA), pch = c(NA, 17))
+    }
   }
 
   if (!is.null(file)) {

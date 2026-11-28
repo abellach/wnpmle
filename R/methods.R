@@ -156,6 +156,9 @@ BIC.wnpmle <- function(object, ...) {
 #' @param mark_points Logical; if \code{TRUE} (default), marks reference
 #'   points at rho=1 (open circle; Ghosh-Lin model, or Fine-Gray model for
 #'   \code{type = "cmprsk"}) and r=1 (filled circle, proportional odds model).
+#' @param legend_pos Position of the legend, as in \code{\link[graphics]{legend}}
+#'   (default \code{"bottom"}); \code{NULL} for no legend. Filled triangles
+#'   mark the maximum in each family.
 #' @param file Optional path to save the plot as a PDF (e.g.
 #'   \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 #'   current device.
@@ -183,6 +186,7 @@ plot_loglik <- function(formula, data, id = "id",
                         r_grid      = seq(0.01, 1.2, by = 0.01),
                         tau         = NULL,
                         mark_points = TRUE,
+                        legend_pos  = "bottom",
                         file        = NULL,
                         width       = 6,
                         height      = 4.5,
@@ -293,6 +297,17 @@ plot_loglik <- function(formula, data, id = "id",
     text(rho_grid.new[i_rho1], ll_BC.new[i_rho1], labels = expression(rho == 1),
          pos = 3, offset = 0.9, xpd = NA)
   }
+
+  # maximum in each family
+  if (any(is.finite(ll_log))) {
+    k <- which.max(ll_log); points(-r_grid[k], ll_log[k], pch = 17, cex = 1.1)
+  }
+  if (any(is.finite(ll_BC))) {
+    k <- which.max(ll_BC);  points(rho_grid[k], ll_BC[k], pch = 17, cex = 1.1)
+  }
+  if (!is.null(legend_pos))
+    legend(legend_pos, inset = 0.02, bty = "n", cex = 0.8,
+           legend = "Maximum", pch = 17)
 
   if (!is.null(file)) {
     dev.off()
