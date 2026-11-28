@@ -11,9 +11,9 @@
 
 \item{...}{Ignored.}
 }
-\description{
-BIC for wnpmle objects
-}
 \value{
 A numeric scalar giving the BIC value.
+}
+\description{
+BIC for wnpmle objects
 }

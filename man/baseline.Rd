@@ -19,8 +19,8 @@ A data frame with columns:
 \item{lambda}{Estimated baseline increments.}
 \item{Lambda}{Estimated cumulative baseline mean.}
 \item{se_Lambda}{Standard error of Lambda (if SE was estimated).}
-\item{lower}{Lower confidence band for Lambda.}
-\item{upper}{Upper confidence band for Lambda.}
+\item{lower}{Lower pointwise confidence band for Lambda.}
+\item{upper}{Upper pointwise confidence band for Lambda.}
 }
 \description{
 Returns a data frame with the estimated cumulative baseline mean function

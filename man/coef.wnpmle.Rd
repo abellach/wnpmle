@@ -11,9 +11,9 @@
 
 \item{...}{Ignored.}
 }
-\description{
-Extract coefficients from a wnpmle object
-}
 \value{
 A named numeric vector of regression coefficients.
+}
+\description{
+Extract coefficients from a wnpmle object
 }
