@@ -140,9 +140,15 @@ BIC.wnpmle <- function(object, ...) {
 #'
 #' Fits the model over a fine grid of transformation parameter values and
 #' plots the profile log-likelihood for both the Box-Cox and logarithmic
-#' transformation models on a single plot. The log transformation parameter
-#' r is shown on the left (negative axis) and the Box-Cox parameter rho on
-#' the right (positive axis), meeting at zero where both models coincide.
+#' transformation models. With \code{layout = "joint"} (default for recurrent
+#' events) both families share one axis: the log transformation parameter r on
+#' the left (negative axis) and the Box-Cox parameter rho on the right
+#' (positive axis), meeting at zero (\eqn{\rho \to 0} is the log model with
+#' \eqn{r = 1}, \eqn{r \to 0} the Box-Cox model with \eqn{\rho = 1}). With
+#' \code{layout = "panels"} (default for competing risks) each family has its
+#' own panel. Curves are natural splines through the grid points. For competing
+#' risks the plot refers to the event coded 1; for another event, recode the
+#' status and call the function again.
 #'
 #' @param formula A formula as passed to \code{\link{wnpmle_fit}}.
 #' @param data A data frame.
@@ -156,9 +162,12 @@ BIC.wnpmle <- function(object, ...) {
 #' @param mark_points Logical; if \code{TRUE} (default), marks reference
 #'   points at rho=1 (open circle; Ghosh-Lin model, or Fine-Gray model for
 #'   \code{type = "cmprsk"}) and r=1 (filled circle, proportional odds model).
-#' @param legend_pos Position of the legend, as in \code{\link[graphics]{legend}}
-#'   (default \code{"bottom"}); \code{NULL} for no legend. Filled triangles
-#'   mark the maximum in each family.
+#' @param layout \code{"panels"} (two panels side by side: logarithmic
+#'   left, Box-Cox right, each with its own axis and a common y-range) or
+#'   \code{"joint"} (both families on one axis, meeting at zero). Default:
+#'   \code{"panels"} for \code{type = "cmprsk"}, \code{"joint"} otherwise.
+#' @param legend Logical; add a legend (default \code{TRUE}). It is placed in
+#'   the emptiest corner. A filled triangle marks the optimum.
 #' @param file Optional path to save the plot as a PDF (e.g.
 #'   \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 #'   current device.
@@ -186,7 +195,8 @@ plot_loglik <- function(formula, data, id = "id",
                         r_grid      = seq(0.01, 1.2, by = 0.01),
                         tau         = NULL,
                         mark_points = TRUE,
-                        legend_pos  = "bottom",
+                        layout      = NULL,
+                        legend      = TRUE,
                         file        = NULL,
                         width       = 6,
                         height      = 4.5,
@@ -241,74 +251,13 @@ plot_loglik <- function(formula, data, id = "id",
       cat("  Log:", k, "/", length(r_grid), "\n")
   }
 
-  i_r1_val   <- which.min(abs(r_grid   - 1))
-  i_rho1_val <- which.min(abs(rho_grid - 1))
-
-  ll_BC.new    <- c(ll_log[i_r1_val],  ll_BC)
-  ll_log.new   <- c(ll_BC[i_rho1_val], ll_log)
-  rho_grid.new <- c(0, rho_grid)
-  r_grid.new   <- c(0, r_grid)
-
   # ---- plot ----
+  type <- list(...)$type
+  if (is.null(layout))
+    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
   if (!is.null(file)) pdf(file, width = width, height = height, useDingbats = FALSE)
-
-  # change (and afterwards restore) only these settings; restoring all of
-  # par() fails in a small RStudio plot pane
-  oldpar <- par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
-  if (is.null(file)) on.exit(par(oldpar), add = TRUE)  # a pdf file is closed anyway
-
-  ylim_all <- range(c(ll_log.new, ll_BC.new), finite = TRUE)
-  step     <- .axis_step(max(r_grid.new, rho_grid.new))
-  max_r    <- ceiling(max(r_grid.new)   / step - 1e-8) * step
-  max_rho  <- ceiling(max(rho_grid.new) / step - 1e-8) * step
-  xlim_all <- c(-max_r, max_rho)
-
-  plot(NA, xlim = xlim_all, ylim = ylim_all,
-       xlab = "", ylab = "Log-likelihood", axes = FALSE)
-  box()
-
-  lines(-r_grid.new,   ll_log.new, lwd = 2, lty = 2)
-  lines(rho_grid.new,  ll_BC.new,  lwd = 2)
-  abline(v = 0, lty = 3, col = "grey60")
-
-  ticks_left  <- round(seq(-max_r,  0,       by = step), 2)
-  ticks_right <- round(seq(0,       max_rho, by = step), 2)
-  axis(1, at     = c(ticks_left, ticks_right[-1]),
-          labels = c(abs(ticks_left), ticks_right[-1]))
-  axis(2)
-
-  mtext("Transformation parameter", side = 1, line = 3.5)
-  mtext("r",             side = 1, at = -0.5 * max_r,   line = 2)
-  mtext(expression(rho), side = 1, at =  0.5 * max_rho, line = 2)
-
-  mtext("Logarithmic", side = 3, at = -0.5 * max_r,   cex = 0.9, line = 0.5)
-  mtext("Box-Cox",     side = 3, at =  0.5 * max_rho, cex = 0.9, line = 0.5)
-
-  if (mark_points) {
-    i_r1   <- which.min(abs(r_grid.new   - 1))
-    i_rho1 <- which.min(abs(rho_grid.new - 1))
-
-    # labels beside the points: "r = 1" to the right, "rho = 1" above,
-    # so that the curves do not run through them
-    points(-r_grid.new[i_r1],    ll_log.new[i_r1],  pch = 16, cex = 1)
-    text(-r_grid.new[i_r1], ll_log.new[i_r1], labels = "r = 1",
-         pos = 4, offset = 0.7, xpd = NA)
-    points(rho_grid.new[i_rho1], ll_BC.new[i_rho1], pch = 1,  cex = 1.5)
-    text(rho_grid.new[i_rho1], ll_BC.new[i_rho1], labels = expression(rho == 1),
-         pos = 3, offset = 0.9, xpd = NA)
-  }
-
-  # maximum in each family
-  if (any(is.finite(ll_log))) {
-    k <- which.max(ll_log); points(-r_grid[k], ll_log[k], pch = 17, cex = 1.1)
-  }
-  if (any(is.finite(ll_BC))) {
-    k <- which.max(ll_BC);  points(rho_grid[k], ll_BC[k], pch = 17, cex = 1.1)
-  }
-  if (!is.null(legend_pos))
-    legend(legend_pos, inset = 0.02, bty = "n", cex = 0.8,
-           legend = "Maximum", pch = 17)
-
+  .draw_profile(r_grid, rho_grid, ll_log, ll_BC, layout = layout, type = type,
+                mark_points = mark_points, legend = legend)
   if (!is.null(file)) {
     dev.off()
     cat("Plot saved to", file, "\n")
