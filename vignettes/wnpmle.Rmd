@@ -26,8 +26,8 @@ semiparametric transformation models:
 
 1. **Competing risks** (`type = "cmprsk"`): regression for the subdistribution
    of a competing risk, i.e. the cumulative incidence of the event of interest
-   (Bellach, Kosorok, Rüschendorf and Fine, 2019). The Box-Cox model with
-   $\rho = 1$ is the Fine-Gray model, in which $1 - \exp(\beta)$ is the
+   (Bellach, Kosorok, Rüschendorf and Fine, 2019). The Box–Cox model with
+   $\rho = 1$ is the Fine–Gray model, in which $1 - \exp(\beta)$ is the
    relative change of the subdistribution hazard. The logarithmic model with
    $r = 1$ is the proportional odds model, in which $1 - \exp(\beta)$ is the
    relative change of the odds of the cumulative incidence.
@@ -35,7 +35,7 @@ semiparametric transformation models:
    regression for the marginal rate of recurrent events in the presence of a
    competing terminal event such as death (Bellach and Kosorok, 2026). The
    marginal rate has a one-to-one correspondence with the marginal mean. The
-   Box-Cox model with $\rho = 1$ is the Ghosh-Lin model, in which
+   Box–Cox model with $\rho = 1$ is the Ghosh–Lin model, in which
    $1 - \exp(\beta)$ is the relative change of the marginal mean. The
    logarithmic model with $r = 1$ is the proportional odds model, in which
    $1 - \exp(\beta)$ is the relative change of the odds.
@@ -69,7 +69,7 @@ respectively.
 
 | Models | Link function G(x) | Special cases |
 |-------|---------------------|---------------|
-| Box-Cox transformation models (`model = "boxcox"`) | $((1 + x)^\rho - 1)/\rho$ | $\rho = 1$: Fine–Gray (competing risks), Ghosh–Lin (recurrent events); $\log(1+x)$ as $\rho \to 0$ |
+| Box–Cox transformation models (`model = "boxcox"`) | $((1 + x)^\rho - 1)/\rho$ | $\rho = 1$: Fine–Gray (competing risks), Ghosh–Lin (recurrent events); $\log(1+x)$ as $\rho \to 0$ |
 | Logarithmic transformation models (`model = "log"`) | $\log(1 + r x)/r$ | Proportional odds ($r = 1$); $\rho = 1$ model as $r \to 0$ |
 
 All models are estimated via automatic differentiation using TMB, which
@@ -113,7 +113,7 @@ tp$status <- ifelse(tp$event == "ltx", 1, ifelse(tp$event == "censored", 0, 2))
 table(tp$status)
 ```
 
-The Box-Cox model with $\rho = 1$ is the Fine–Gray model (Fine and Gray,
+The Box–Cox model with $\rho = 1$ is the Fine–Gray model (Fine and Gray,
 1999):
 
 ```{r tp-fg}
@@ -127,7 +127,7 @@ summary(fit_fg)
 `plot_tic()` fits both model classes over a grid of transformation
 parameters and shows AIC (dashed, open circles) and TIC (solid, filled
 circles) relative to their optimum, with the logarithmic models ($r$) to the
-left and the Box-Cox models ($\rho$) to the right of zero (see Section 2 for
+left and the Box–Cox models ($\rho$) to the right of zero (see Section 2 for
 details of the figure). The results are returned invisibly; saved, they can
 be plotted again with `plot()` without refitting.
 
@@ -182,7 +182,7 @@ for (k in 1:2) {
   lines(yrs, p_fg[[paste0("cif_", k)]], lwd = 1.5, lty = 2, col = gcol[k])
 }
 legend("bottomright", bty = "n", cex = 0.75, seg.len = 3,
-       legend = c("A, log (r = 1.75)", "A, Fine-Gray", "O, log (r = 1.75)", "O, Fine-Gray"),
+       legend = c("A, log (r = 1.75)", "A, Fine–Gray", "O, log (r = 1.75)", "O, Fine–Gray"),
        col = gcol[c(1, 1, 2, 2)], lty = c(1, 2, 1, 2), lwd = c(2, 1.5, 2, 1.5))
 
 d_tp <- p_tp$cif_1 - p_tp$cif_2
@@ -192,7 +192,7 @@ plot(yrs, d_tp, type = "l", lwd = 2, xaxs = "i", ylim = range(0, d_tp, d_fg) * c
 lines(yrs, d_fg, lwd = 1.5, lty = 2, col = "grey40")
 abline(h = 0, lty = 3, col = "grey60")
 legend("topright", bty = "n", cex = 0.75, seg.len = 3,
-       legend = c("Log (r = 1.75)", "Fine-Gray"), lty = c(1, 2), lwd = c(2, 1.5),
+       legend = c("Log (r = 1.75)", "Fine–Gray"), lty = c(1, 2), lwd = c(2, 1.5),
        col = c("black", "grey40"))
 par(op)
 ```
@@ -218,7 +218,7 @@ Urological Research Group were previously analyzed by Ghosh and Lin (2002)
 and by Zeng and Lin (2006).
 `bladder_prep()` prepares the 86 patients treated with thiotepa or placebo
 from `survival::bladder1`, with treatment, the number of tumors and the size
-of the largest tumor at baseline as covariates. The Box-Cox model with
+of the largest tumor at baseline as covariates. The Box–Cox model with
 $\rho = 1$, i.e. the identity link $G(x) = x$, is the Ghosh–Lin model, which
 is a special case of the weighted NPMLE (Bellach and Kosorok, 2026).
 
@@ -256,7 +256,7 @@ table(rdata$status)
 
 `plot_tic()` fits both model classes over a grid of transformation
 parameters and plots AIC and TIC, with the logarithmic models ($r$) to the
-left and the Box-Cox models ($\rho$) to the right of the dotted line at zero.
+left and the Box–Cox models ($\rho$) to the right of the dotted line at zero.
 Both criteria are shown relative to their optimum ($-\Delta\mathrm{AIC}/2$,
 dashed, and $-\Delta\mathrm{TIC}/2$, solid; 0 is best); the dotted line at
 $-1$ marks a difference of 2. All transformations have the same number of
@@ -383,9 +383,10 @@ for (k in 1:2) {
   lines_ext(cur$sel$time, cur$sel[[paste0("mu_", k)]], lwd = 2, lty = 1)
   if (k == 1) legend("topleft", bty = "n", cex = 0.7, lwd = 2, seg.len = 2.5,
                      lty = c(3, 2, 4, 1),
-                     legend = c("negative binomial", "Zeng-Lin, rho = 1",
-                                "pseudo-likelihood, rho = 1",
-                                "pseudo-likelihood, rho = 0.37"))
+                     legend = c("negative binomial",
+                                expression("Zeng–Lin, " * rho == 1),
+                                expression("pseudo-likelihood, " * rho == 1),
+                                expression("pseudo-likelihood, " * rho == 0.37)))
 }
 par(op)
 ```
