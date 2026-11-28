@@ -81,8 +81,8 @@
 #' for the Kaplan-Meier censoring weight estimation.
 #'
 #' @references
-#' Bellach, A. and Kosorok, M.R. (2026). Weighted NPMLE for the marginal mean
-#' of recurrent events with a competing terminal event.
+#' Bellach, A. and Kosorok, M.R. (2026). Pseudo-likelihood regression for the
+#' marginal rate of recurrent events with a competing terminal event.
 #' \emph{arXiv preprint} arXiv:2605.25934. \doi{10.48550/arXiv.2605.25934}
 #'
 #' Bellach, A., Kosorok, M.R., Rüschendorf, L. and Fine, J.P. (2019). Weighted NPMLE for the
@@ -99,6 +99,16 @@
 #'                     data = bladder2_prepped, id = "id",
 #'                     model = "log", rho = 1)
 #'   summary(fit)
+#'
+#'   # competing risks: liver transplant (event of interest) versus
+#'   # death or withdrawal from the waiting list (competing events)
+#'   tp <- survival::transplant
+#'   tp <- tp[tp$futime > 0 & complete.cases(tp), ]
+#'   tp$status <- ifelse(tp$event == "ltx", 1,
+#'                       ifelse(tp$event == "censored", 0, 2))
+#'   fit_fg <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
+#'                        type = "cmprsk", model = "boxcox", rho = 1)  # Fine-Gray
+#'   summary(fit_fg)
 #' }
 #'
 #' @export

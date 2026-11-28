@@ -55,7 +55,7 @@
 #' @seealso \code{\link{wnpmle_fit}}, \code{\link{AIC.wnpmle}}
 #'
 #' @examples
-#' \dontrun{
+#' \donttest{
 #'   dat <- bladder_prep()
 #'   fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size, data = dat,
 #'                     id = "id", model = "boxcox", rho = 1)

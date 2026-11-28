@@ -293,3 +293,19 @@
   obj <- TMB::MakeADFun(d, parameters, DLL = "wnpmle", silent = silent)
   obj$report(par_hat)$psi_subj
 }
+
+
+# Tick spacing for the transformation-parameter axis of plot_loglik() and
+# plot_tic(): the smallest "nice" step that gives at most 4 intervals on the
+# longer side (0.4 for the default grids up to 1.2).
+.axis_step <- function(m) {
+  steps <- c(0.05, 0.1, 0.2, 0.25, 0.4, 0.5, 1, 2, 2.5, 5, 10)
+  ok <- steps[m / steps <= 4 + 1e-8]
+  if (length(ok)) ok[1] else ceiling(m / 4)
+}
+
+# Row labels for the tables printed by plot_loglik() and plot_tic()
+.model_labels <- function(type) {
+  ref <- if (identical(type, "cmprsk")) "Fine-Gray" else "Ghosh-Lin"
+  c(paste0("Box-Cox (", ref, " at rho=1)"), "Log (Prop. odds at r=1)")
+}

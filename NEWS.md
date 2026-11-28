@@ -1,4 +1,4 @@
-# wnpmle (development version)
+# wnpmle 0.2.0
 
 * New: competing risks, `wnpmle_fit(..., type = "cmprsk")`. Weighted NPMLE
   for the subdistribution of a competing risk (Bellach, Kosorok, Rüschendorf
@@ -6,6 +6,16 @@
   (Box-Cox with `rho = 1` is the Fine-Gray model), with inverse-Fisher,
   sandwich and censoring-corrected sandwich standard errors. `predict()`
   returns cumulative incidences with confidence limits.
+* New: `TIC()` computes Takeuchi's information criterion, which replaces the
+  AIC penalty by the trace of the inverse information times the
+  censoring-corrected meat of the sandwich. `plot_tic()` plots the
+  TIC-corrected log-likelihood over the transformation parameter, in the
+  same layout as `plot_loglik()`. Both work for recurrent events and
+  competing risks; the penalty is stored in the fit, so no second fit is
+  needed.
+* `logLik()`, `AIC()` and `BIC()` now count the baseline jumps as
+  parameters (`df` = number of coefficients + number of jumps). Differences
+  between models fitted to the same data are unchanged.
 * The TMB models are now compiled once, when the package is installed, instead
   of at the first call of `wnpmle_fit()`. The first call is therefore as fast as
   later ones, and on Windows and macOS the CRAN binary packages need no

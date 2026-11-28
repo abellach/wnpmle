@@ -102,7 +102,8 @@ vcov.wnpmle <- function(object, ...) {
 #' @param ... Ignored.
 #' @return An object of class \code{"logLik"} with the log-likelihood value,
 #'   degrees of freedom (\code{df}) equal to the number of regression
-#'   coefficients, and number of observations (\code{nobs}).
+#'   coefficients plus the number of baseline jumps, and number of
+#'   observations (\code{nobs}).
 #' @export
 logLik.wnpmle <- function(object, ...) {
   val <- object$loglik
@@ -153,8 +154,8 @@ BIC.wnpmle <- function(object, ...) {
 #' @param tau Optional truncation time. If \code{NULL} (default), uses the
 #'   maximum observed time in the data.
 #' @param mark_points Logical; if \code{TRUE} (default), marks reference
-#'   points at rho=1 (open circle, Ghosh-Lin) and r=1 (filled circle,
-#'   proportional odds model).
+#'   points at rho=1 (open circle; Ghosh-Lin model, or Fine-Gray model for
+#'   \code{type = "cmprsk"}) and r=1 (filled circle, proportional odds model).
 #' @param file Optional path to save the plot as a PDF (e.g.
 #'   \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 #'   current device.
@@ -244,15 +245,16 @@ plot_loglik <- function(formula, data, id = "id",
   # ---- plot ----
   if (!is.null(file)) pdf(file, width = width, height = height, useDingbats = FALSE)
 
-  oldpar <- par(no.readonly = TRUE)
-  on.exit(par(oldpar))
+  # change (and afterwards restore) only these settings; restoring all of
+  # par() fails in a small RStudio plot pane
+  oldpar <- par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
+  if (is.null(file)) on.exit(par(oldpar), add = TRUE)  # a pdf file is closed anyway
 
   ylim_all <- range(c(ll_log.new, ll_BC.new), finite = TRUE)
-  max_r    <- ceiling(max(r_grid.new)   / 0.4) * 0.4
-  max_rho  <- ceiling(max(rho_grid.new) / 0.4) * 0.4
+  step     <- .axis_step(max(r_grid.new, rho_grid.new))
+  max_r    <- ceiling(max(r_grid.new)   / step - 1e-8) * step
+  max_rho  <- ceiling(max(rho_grid.new) / step - 1e-8) * step
   xlim_all <- c(-max_r, max_rho)
-
-  par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
 
   plot(NA, xlim = xlim_all, ylim = ylim_all,
        xlab = "", ylab = "Log-likelihood", axes = FALSE)
@@ -262,8 +264,8 @@ plot_loglik <- function(formula, data, id = "id",
   lines(rho_grid.new,  ll_BC.new,  lwd = 2)
   abline(v = 0, lty = 3, col = "grey60")
 
-  ticks_left  <- round(seq(-max_r,  0,       by = 0.4), 2)
-  ticks_right <- round(seq(0,       max_rho, by = 0.4), 2)
+  ticks_left  <- round(seq(-max_r,  0,       by = step), 2)
+  ticks_right <- round(seq(0,       max_rho, by = step), 2)
   axis(1, at     = c(ticks_left, ticks_right[-1]),
           labels = c(abs(ticks_left), ticks_right[-1]))
   axis(2)
@@ -302,7 +304,7 @@ plot_loglik <- function(formula, data, id = "id",
 
   cat("\nOptimal transformation parameters:\n")
   tab_opt <- data.frame(
-    Model   = c("Box-Cox (Ghosh-Lin at rho=1)", "Log (Prop. odds at r=1)"),
+    Model   = .model_labels(list(...)$type),
     Parameter = c(paste("rho =", best_rho), paste("r =", best_r)),
     LogLik  = c(best_ll_bc, best_ll_log)
   )
@@ -378,9 +380,6 @@ baseline <- function(object, conf_level = 0.95, ...) {
 #' @export
 plot.wnpmle <- function(x, conf_bands = TRUE, ...) {
   bl <- baseline(x)
-
-  oldpar <- par(no.readonly = TRUE)
-  on.exit(par(oldpar))
 
   plot(bl$time, bl$Lambda, type = "s",
        xlab = "Time", ylab = expression(hat(Lambda)(t)),

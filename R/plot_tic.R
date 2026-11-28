@@ -8,8 +8,10 @@
 #' and the maximum is the model with the smallest TIC. The ordinary
 #' log-likelihood is added in grey. The logarithmic parameter \eqn{r} is on the left,
 #' the Box-Cox parameter \eqn{\rho} on the right. The two families meet at
-#' zero: \eqn{r \to 0} and \eqn{\rho = 1} give the Ghosh-Lin model, and
-#' \eqn{\rho \to 0} and \eqn{r = 1} the proportional odds model.
+#' zero: \eqn{r \to 0} and \eqn{\rho = 1} give the Ghosh-Lin model (the
+#' Fine-Gray model for \code{type = "cmprsk"}), and \eqn{\rho \to 0} and
+#' \eqn{r = 1} the proportional odds model. Further arguments such as
+#' \code{type = "cmprsk"} are passed to \code{\link{wnpmle_fit}} via \code{...}.
 #'
 #' Every grid point needs a fit with the censoring-corrected sandwich and a
 #' fit with the inverse Fisher information, so this is much slower than
@@ -27,7 +29,7 @@
 #' @seealso \code{\link{TIC}}, \code{\link{plot_loglik}}
 #'
 #' @examples
-#' \dontrun{
+#' \donttest{
 #'   dat <- bladder_prep()
 #'   res <- plot_tic(Surv(time, status) ~ treat + num + size, data = dat,
 #'                   id = "id", rho_grid = seq(0.2, 1.2, by = 0.2),
@@ -105,16 +107,17 @@ plot_tic <- function(formula, data, id = "id",
 
   # ---- plot ----
   if (!is.null(file)) pdf(file, width = width, height = height, useDingbats = FALSE)
-  oldpar <- par(no.readonly = TRUE)
-  on.exit(par(oldpar))
+  # change (and afterwards restore) only these settings; restoring all of
+  # par() fails in a small RStudio plot pane
+  oldpar <- par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
+  if (is.null(file)) on.exit(par(oldpar), add = TRUE)  # a pdf file is closed anyway
 
   yvals    <- c(tic_log.new, tic_BC.new, if (show_loglik) c(aic_log.new, aic_BC.new))
   ylim_all <- range(yvals, finite = TRUE)
-  max_r    <- ceiling(max(r_grid.new)   / 0.4) * 0.4
-  max_rho  <- ceiling(max(rho_grid.new) / 0.4) * 0.4
+  step     <- .axis_step(max(r_grid.new, rho_grid.new))
+  max_r    <- ceiling(max(r_grid.new)   / step - 1e-8) * step
+  max_rho  <- ceiling(max(rho_grid.new) / step - 1e-8) * step
   xlim_all <- c(-max_r, max_rho)
-
-  par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
   plot(NA, xlim = xlim_all, ylim = ylim_all, xlab = "",
        ylab = "Log-likelihood", axes = FALSE)
   box()
@@ -127,8 +130,8 @@ plot_tic <- function(formula, data, id = "id",
   lines(rho_grid.new, tic_BC.new,  lwd = 2)
   abline(v = 0, lty = 3, col = "grey60")
 
-  ticks_left  <- round(seq(-max_r, 0,       by = 0.4), 2)
-  ticks_right <- round(seq(0,      max_rho, by = 0.4), 2)
+  ticks_left  <- round(seq(-max_r, 0,       by = step), 2)
+  ticks_right <- round(seq(0,      max_rho, by = step), 2)
   axis(1, at = c(ticks_left, ticks_right[-1]),
           labels = c(abs(ticks_left), ticks_right[-1]))
   axis(2)
@@ -168,7 +171,7 @@ plot_tic <- function(formula, data, id = "id",
   b_bc <- best("boxcox"); b_lg <- best("log")
   cat("\nTransformation parameters with the smallest TIC:\n")
   print(data.frame(
-    Model     = c("Box-Cox (Ghosh-Lin at rho=1)", "Log (Prop. odds at r=1)"),
+    Model     = .model_labels(list(...)$type),
     Parameter = c(paste("rho =", b_bc$param), paste("r =", b_lg$param)),
     TIC       = round(c(b_bc$TIC, b_lg$TIC), 3),
     AIC       = round(c(b_bc$AIC, b_lg$AIC), 3)
