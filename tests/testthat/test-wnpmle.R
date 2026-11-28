@@ -97,3 +97,24 @@ test_that("bladder results are unchanged (Box-Cox rho = 1, tau = 59)", {
   expect_true(all(abs(unname(fit$coefficients) - c(-0.536, 0.173, -0.005)) < 1e-3))
   expect_true(all(abs(unname(fit$se)           - c( 0.268, 0.059,  0.068)) < 1e-3))
 })
+
+test_that("TIC uses the stored penalty and agrees with the Fisher refit", {
+  skip_if_not_installed("survival")
+  skip_if_not_installed("TMB")
+
+  bdata <- bladder_prep()
+  fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
+                    data = bdata, id = "id", model = "boxcox", rho = 1)
+  ff  <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
+                    data = bdata, id = "id", model = "boxcox", rho = 1,
+                    se = "fisher")
+
+  # reference values from 2 Nov 2026 (commit 41c5109)
+  expect_equal(fit$tic_penalty, 134.7121, tolerance = 1e-5)
+  expect_equal(TIC(fit), 1636.576, tolerance = 1e-5)
+  expect_equal(TIC(fit), TIC(fit, fisher = ff), tolerance = 1e-6)
+
+  d <- TIC(fit, details = TRUE)
+  expect_named(d, c("TIC", "penalty", "p", "AIC", "loglik"))
+  expect_equal(unname(d["AIC"]), AIC(fit))
+})
