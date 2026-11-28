@@ -140,14 +140,14 @@ BIC.wnpmle <- function(object, ...) {
 #'
 #' Fits the model over a fine grid of transformation parameter values and
 #' plots the profile log-likelihood for both the Box-Cox and logarithmic
-#' transformation models. With \code{layout = "joint"} (default for recurrent
-#' events) both families share one axis: the log transformation parameter r on
-#' the left (negative axis) and the Box-Cox parameter rho on the right
-#' (positive axis), meeting at zero (\eqn{\rho \to 0} is the log model with
-#' \eqn{r = 1}, \eqn{r \to 0} the Box-Cox model with \eqn{\rho = 1}). With
-#' \code{layout = "panels"} (default for competing risks) each family has its
-#' own panel. Curves are natural splines through the grid points. For competing
-#' risks the plot refers to the event coded 1; for another event, recode the
+#' transformation models in one panel (\code{layout = "joint"}, default): the
+#' log transformation parameter r to the left and the Box-Cox parameter rho to
+#' the right of a dotted line at zero, where the families meet
+#' (\eqn{\rho \to 0} is the log model with \eqn{r = 1}, \eqn{r \to 0} the
+#' Box-Cox model with \eqn{\rho = 1}). \code{layout = "panels"} gives two
+#' panels side by side. Curves are natural splines through the grid points. For
+#' competing risks the plot refers to the event coded 1; for another event,
+#' recode the
 #' status and call the function again.
 #'
 #' @param formula A formula as passed to \code{\link{wnpmle_fit}}.
@@ -162,10 +162,9 @@ BIC.wnpmle <- function(object, ...) {
 #' @param mark_points Logical; if \code{TRUE} (default), marks reference
 #'   points at rho=1 (open circle; Ghosh-Lin model, or Fine-Gray model for
 #'   \code{type = "cmprsk"}) and r=1 (filled circle, proportional odds model).
-#' @param layout \code{"panels"} (two panels side by side: logarithmic
-#'   left, Box-Cox right, each with its own axis and a common y-range) or
-#'   \code{"joint"} (both families on one axis, meeting at zero). Default:
-#'   \code{"panels"} for \code{type = "cmprsk"}, \code{"joint"} otherwise.
+#' @param layout \code{"joint"} (default: one panel, logarithmic left and
+#'   Box-Cox right of a dotted line at zero, where the families meet) or
+#'   \code{"panels"} (two panels side by side with a common y-axis).
 #' @param legend Logical; add a legend (default \code{TRUE}). It is placed in
 #'   the emptiest corner. A filled triangle marks the optimum. The curves are
 #'   shown relative to their optimum (0 = best; \eqn{-\Delta\mathrm{AIC}/2}),
@@ -273,8 +272,7 @@ plot_loglik <- function(formula, data, id = "id",
   print(tab_opt, row.names = FALSE)
 
   type <- list(...)$type
-  if (is.null(layout))
-    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
+  if (is.null(layout)) layout <- "joint"
   res <- .as_profile(data.frame(
     model  = c(rep("log", length(r_grid)),   rep("boxcox", length(rho_grid))),
     param  = c(r_grid,                        rho_grid),

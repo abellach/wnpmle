@@ -121,8 +121,7 @@ plot_tic <- function(formula, data, id = "id",
               best_ll("boxcox"), best_ll("log")))
 
   type <- list(...)$type
-  if (is.null(layout))
-    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
+  if (is.null(layout)) layout <- "joint"
   out <- .as_profile(out, layout, type)
   plot(out, layout = layout, show_loglik = show_loglik, mark_points = mark_points,
        legend = legend, file = file, width = width, height = height)

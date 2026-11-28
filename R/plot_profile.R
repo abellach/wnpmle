@@ -135,11 +135,11 @@
       f <- fam[[j]]
       par(mar = if (j == 1) c(4, 0, 2.5, 0.4) else c(4, 0.4, 2.5, 0))
       plot(NA, xlim = f$xlim, ylim = ylim, xlab = f$xlab, ylab = "", yaxt = "n",
-           main = f$title, font.main = 1, cex.main = 1)
+           main = f$title, font.main = 1, cex.main = 1, xaxs = "i")
       if (j == 1) {                      # y-axis in the outer margin, left panel only
         axis(2, outer = TRUE)
         mtext(ylab, side = 2, line = 2.4, outer = TRUE)
-      } else axis(2, labels = FALSE)
+      }
       ref_lines()
       if (has_tic) lines(.smooth_curve(f$sec$x, f$sec$y), col = col_sec, lwd = 1.5)
       lines(.smooth_curve(f$main$x, f$main$y), col = col_main, lwd = 2)
@@ -154,37 +154,35 @@
     return(invisible(NULL))
   }
 
-  # ---- joint layout ----
-  oldpar <- par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
+  # ---- joint layout: one panel, r to the left and rho to the right of 0 ----
+  oldpar <- par(mar = c(4, 4.2, 2.5, 0.8), mgp = c(2.4, 0.7, 0), tcl = -0.3)
   on.exit(par(oldpar), add = TRUE)
-  step    <- .axis_step(max(c(main_log$x, main_BC$x), na.rm = TRUE))
-  max_r   <- ceiling(max(main_log$x, na.rm = TRUE) / step - 1e-8) * step
-  max_rho <- ceiling(max(main_BC$x,  na.rm = TRUE) / step - 1e-8) * step
+  max_r   <- max(main_log$x, na.rm = TRUE)
+  max_rho <- max(main_BC$x,  na.rm = TRUE)
   xlim    <- c(-max_r, max_rho)
-  plot(NA, xlim = xlim, ylim = ylim, xlab = "", ylab = ylab, axes = FALSE)
-  box()
+  plot(NA, xlim = xlim, ylim = ylim, xlab = "", ylab = ylab, xaxt = "n",
+       xaxs = "i")                               # curves reach the left/right edge
   ref_lines()
+  abline(v = 0, lty = 3, col = "grey45")
   sm <- function(cv, sgn) { s <- .smooth_curve(cv$x, cv$y); s$x <- sgn * s$x; s }
   if (has_tic) {
-    lines(sm(sec_log, -1), col = col_sec, lwd = 1.5, lty = 2)
-    lines(sm(sec_BC,   1), col = col_sec, lwd = 1.5, lty = 1)
+    lines(sm(sec_log, -1), col = col_sec, lwd = 1.5)
+    lines(sm(sec_BC,   1), col = col_sec, lwd = 1.5)
   }
-  lines(sm(main_log, -1), col = col_main, lwd = 2, lty = 2)
-  lines(sm(main_BC,   1), col = col_main, lwd = 2, lty = 1)
-  abline(v = 0, lty = 3, col = "grey60")
-  ticks_left  <- round(seq(-max_r, 0,       by = step), 2)
-  ticks_right <- round(seq(0,      max_rho, by = step), 2)
-  axis(1, at = c(ticks_left, ticks_right[-1]), labels = c(abs(ticks_left), ticks_right[-1]))
-  axis(2)
-  mtext("Transformation parameter", side = 1, line = 3.5)
-  mtext("r",             side = 1, at = -0.5 * max_r,   line = 2)
-  mtext(expression(rho), side = 1, at =  0.5 * max_rho, line = 2)
-  mtext("Logarithmic", side = 3, at = -0.5 * max_r,   cex = 0.9, line = 0.5)
-  mtext("Box-Cox",     side = 3, at =  0.5 * max_rho, cex = 0.9, line = 0.5)
+  lines(sm(main_log, -1), col = col_main, lwd = 2)
+  lines(sm(main_BC,   1), col = col_main, lwd = 2)
+  # x-axis: r to the left, rho to the right; zero only once
+  tl <- pretty(c(0, max_r));   tl <- tl[tl > 0 & tl <= max_r + 1e-8]
+  tr <- pretty(c(0, max_rho)); tr <- tr[tr > 0 & tr <= max_rho + 1e-8]
+  axis(1, at = c(-rev(tl), 0, tr), labels = c(rev(tl), 0, tr))
+  mtext("r",             side = 1, at = -0.5 * max_r,   line = 2.4)
+  mtext(expression(rho), side = 1, at =  0.5 * max_rho, line = 2.4)
+  mtext("Logarithmic transformation", side = 3, at = -0.5 * max_r,   line = 0.6)
+  mtext("Box-Cox transformation",     side = 3, at =  0.5 * max_rho, line = 0.6)
   if (mark_points) {
     if (is.finite(y_r1)) {
       points(-1, y_r1, pch = 16)
-      text(-1, y_r1, labels = "r = 1", pos = 3, offset = 0.8, xpd = NA)
+      text(-1, y_r1, labels = "r = 1", pos = 1, offset = 0.7, xpd = NA)
     }
     if (is.finite(y_rho1)) {
       points(1, y_rho1, pch = 1, cex = 1.4)
@@ -211,8 +209,8 @@
 #'
 #' @param x An object of class \code{"wnpmle_profile"}, returned by
 #'   \code{\link{plot_loglik}} or \code{\link{plot_tic}}.
-#' @param layout \code{"panels"} or \code{"joint"}; see \code{\link{plot_loglik}}.
-#'   Default: the layout used when \code{x} was computed.
+#' @param layout \code{"joint"} (default) or \code{"panels"}; see
+#'   \code{\link{plot_loglik}}.
 #' @param relative Logical; show each criterion relative to its optimum
 #'   (\eqn{-\Delta\mathrm{AIC}/2}, \eqn{-\Delta\mathrm{TIC}/2}; default
 #'   \code{TRUE}), or on the log-likelihood scale.
@@ -234,7 +232,6 @@ plot.wnpmle_profile <- function(x, layout = NULL, relative = TRUE,
                                 show_loglik = TRUE, mark_points = TRUE,
                                 legend = TRUE, file = NULL, width = NULL,
                                 height = 4.5, ...) {
-  if (is.null(layout)) layout <- attr(x, "layout")
   if (is.null(layout)) layout <- "joint"
   if (is.null(width)) width <- if (layout == "panels") 7 else 6
   lg <- x[x$model == "log", ];    bc <- x[x$model == "boxcox", ]
