@@ -18,32 +18,37 @@ knitr::opts_chunk$set(
 
 ## Overview
 
-The `wnpmle` package provides regression modeling for the marginal rate of
-recurrent events in the presence of a competing terminal event for two large
-classes of semiparametric transformation models. The marginal rate has a
-one-to-one correspondence with the marginal mean.
-Covariate effects are therefore directly interpretable with regard to the
-expected number of recurrences. Estimation is based on the weighted
-nonparametric maximum likelihood estimator (wNPMLE) by Bellach and Kosorok
-(2026), which extends the weighted NPMLE for competing risks (Bellach et al.,
-2019), and model selection is facilitated by the profile log-likelihood, AIC
-and Takeuchi's information criterion (TIC).
+The `wnpmle` package implements weighted nonparametric maximum likelihood
+estimators (wNPMLE) for two related problems, in two large classes of
+semiparametric transformation models:
 
-Subjects who experience the terminal event remain in a pseudo-risk set, akin
-to a cure fraction, and their unobserved censoring times are accounted for by
-inverse probability of censoring weighting (IPCW). This approach facilitates
-consistent and direct prediction of the marginal mean. In contrast, other
-approaches remove terminal events from the risk set akin to censorings. This
-methodology leads to modeling the marginal mean conditional on survival,
-which is a biased estimate for the marginal mean.
+1. **Competing risks** (`type = "cmprsk"`): regression for the subdistribution
+   of a competing risk, i.e. the cumulative incidence of the event of interest
+   (Bellach, Kosorok, Rüschendorf and Fine, 2019).
+2. **Recurrent and terminal events** (`type = "recurrent"`, the default):
+   regression for the marginal rate of recurrent events in the presence of a
+   competing terminal event such as death (Bellach and Kosorok, 2026). The
+   marginal rate has a one-to-one correspondence with the marginal mean, so
+   covariate effects are directly interpretable with regard to the expected
+   number of recurrences.
+
+In both cases, subjects who experience the competing (terminal) event remain
+in a pseudo-risk set, and their unobserved censoring times are accounted for
+by inverse probability of censoring weighting (IPCW). This gives consistent
+and direct predictions of the cumulative incidence and of the marginal mean,
+respectively. Approaches that remove these subjects from the risk set, as if
+they were censored, model the cumulative incidence or the mean conditional on
+being free of the competing event, which is biased for the marginal
+quantity. The transformation can be chosen by the profile log-likelihood, AIC
+and Takeuchi's information criterion (TIC).
 
 | Models | Link function G(x) | Special cases |
 |-------|---------------------|---------------|
-| Box-Cox transformation models (`model = "boxcox"`) | $((1 + x)^\rho - 1)/\rho$ | Ghosh–Lin ($\rho = 1$); $\log(1+x)$ as $\rho \to 0$ |
-| Logarithmic transformation models (`model = "log"`) | $\log(1 + r x)/r$ | Proportional odds ($r = 1$); Ghosh–Lin as $r \to 0$ |
+| Box-Cox transformation models (`model = "boxcox"`) | $((1 + x)^\rho - 1)/\rho$ | $\rho = 1$: Fine–Gray (competing risks), Ghosh–Lin (recurrent events); $\log(1+x)$ as $\rho \to 0$ |
+| Logarithmic transformation models (`model = "log"`) | $\log(1 + r x)/r$ | Proportional odds ($r = 1$); $\rho = 1$ model as $r \to 0$ |
 
-Both are estimated via automatic differentiation using TMB, which provides
-exact gradients and fast convergence.
+All models are estimated via automatic differentiation using TMB, which
+provides exact gradients and fast convergence.
 
 ---
 
@@ -62,7 +67,126 @@ remotes::install_github("abellach/wnpmle")
 
 ---
 
-## Quick start: bladder cancer data
+## 1. Competing risks
+
+### Example: liver transplant waiting list
+
+The data `survival::transplant` (Kim et al., 2006) describe 815 patients on
+the waiting list for a liver transplant between 1990 and 1999. The event of
+interest is transplantation; death on the list and withdrawal from the list
+are competing events. For `type = "cmprsk"` the data have one row per
+subject, with status 1 for the event of interest, 2 for a competing event and
+0 for censoring. We use the 793 patients with a positive waiting time and
+complete covariates (age, sex and blood type).
+
+```{r tp-data}
+library(wnpmle)
+library(survival)
+tp <- survival::transplant
+tp <- tp[tp$futime > 0 & complete.cases(tp), ]
+tp$status <- ifelse(tp$event == "ltx", 1, ifelse(tp$event == "censored", 0, 2))
+table(tp$status)
+```
+
+The Box-Cox model with $\rho = 1$ is the Fine–Gray model (Fine and Gray,
+1999):
+
+```{r tp-fg}
+fit_fg <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
+                     type = "cmprsk", model = "boxcox", rho = 1)
+summary(fit_fg)
+```
+
+### Choosing the transformation
+
+`plot_tic()` fits both model classes over a grid of transformation
+parameters and shows AIC (dashed, open circles) and TIC (solid, filled
+circles) relative to their optimum, with the logarithmic models ($r$) to the
+left and the Box-Cox models ($\rho$) to the right of zero (see Section 2 for
+details of the figure). The results are returned invisibly; saved, they can
+be plotted again with `plot()` without refitting.
+
+```{r tp-tic, eval = FALSE}
+res_tp <- plot_tic(Surv(futime, status) ~ age + sex + abo, data = tp,
+                   type = "cmprsk",
+                   rho_grid = seq(0.25, 2.5, by = 0.25),
+                   r_grid   = seq(0.25, 2.5, by = 0.25))
+plot(res_tp)
+```
+
+```{r tp-tic-figure, echo = FALSE, out.width = "70%", fig.align = "center"}
+knitr::include_graphics("tic_transplant.png")
+```
+
+TIC selects the logarithmic model with $\hat r = 1.75$; the largest
+log-likelihood (smallest AIC) is at $r = 1.5$. The Fine–Gray model
+($\rho = 1$) fits clearly worse under both criteria.
+
+```{r tp-fit}
+fit_tp <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
+                     type = "cmprsk", model = "log", rho = 1.75)
+summary(fit_tp)
+```
+
+### Prediction
+
+For competing risks, `predict()` returns the cumulative incidence of the event
+of interest with pointwise 95% confidence limits. The figure shows the
+cumulative incidence of transplantation for a 50-year-old man with blood
+type A or O under the selected model (solid, with confidence bands) and under
+the Fine–Gray model (dashed), and the difference between blood types A and O.
+
+```{r tp-predict, fig.width = 7.5, fig.height = 3.5}
+newdat <- data.frame(age = 50, sex = factor("m", levels = levels(tp$sex)),
+                     abo = factor(c("A", "O"), levels = levels(tp$abo)))
+times  <- seq(0, fit_tp$tau, length.out = 500)
+p_tp   <- predict(fit_tp, newdata = newdat, times = times)
+p_fg   <- predict(fit_fg, newdata = newdat, times = times)
+yrs    <- times / 365.25
+gcol   <- c("black", "grey55")                  # blood type A, O
+
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 1, 0.8), mgp = c(2.4, 0.7, 0), tcl = -0.3)
+plot(NA, xlim = range(yrs), ylim = c(0, 1), xaxs = "i", yaxs = "i",
+     xlab = "Years on the waiting list", ylab = "Cumulative incidence of transplant")
+for (k in 1:2)
+  polygon(c(yrs, rev(yrs)),
+          c(p_tp[[paste0("lower_", k)]], rev(p_tp[[paste0("upper_", k)]])),
+          col = adjustcolor(gcol[k], 0.15), border = NA)
+for (k in 1:2) {
+  lines(yrs, p_tp[[paste0("cif_", k)]], lwd = 2,   lty = 1, col = gcol[k])
+  lines(yrs, p_fg[[paste0("cif_", k)]], lwd = 1.5, lty = 2, col = gcol[k])
+}
+legend("bottomright", bty = "n", cex = 0.75, seg.len = 3,
+       legend = c("A, log (r = 1.75)", "A, Fine-Gray", "O, log (r = 1.75)", "O, Fine-Gray"),
+       col = gcol[c(1, 1, 2, 2)], lty = c(1, 2, 1, 2), lwd = c(2, 1.5, 2, 1.5))
+
+d_tp <- p_tp$cif_1 - p_tp$cif_2
+d_fg <- p_fg$cif_1 - p_fg$cif_2
+plot(yrs, d_tp, type = "l", lwd = 2, xaxs = "i", ylim = range(0, d_tp, d_fg) * c(1, 1.08),
+     xlab = "Years on the waiting list", ylab = "Difference A - O")
+lines(yrs, d_fg, lwd = 1.5, lty = 2, col = "grey40")
+abline(h = 0, lty = 3, col = "grey60")
+legend("topright", bty = "n", cex = 0.75, seg.len = 3,
+       legend = c("Log (r = 1.75)", "Fine-Gray"), lty = c(1, 2), lwd = c(2, 1.5),
+       col = c("black", "grey40"))
+par(op)
+```
+
+Under the selected model, the advantage of blood type A over O rises to
+about 25 percentage points within the first months and then decreases to
+about 13 points. The Fine–Gray model, with its constant subdistribution hazard
+ratio, underestimates the early difference and overestimates the long-term
+difference (about 17 points).
+
+---
+
+## 2. Recurrent and terminal events
+
+For `type = "recurrent"` (the default) the data have one row per recurrent
+event (status 1) and, for each subject, a final row for the terminal event
+(status 2) or censoring (status 0); the subject identifier is given by `id`.
+
+### Quick start: bladder cancer data
 
 The bladder cancer data from the Veterans Administration Cooperative
 Urological Research Group were previously analyzed by Ghosh and Lin (2002)
@@ -74,8 +198,6 @@ $\rho = 1$, i.e. the identity link $G(x) = x$, is the Ghosh–Lin model, which
 is a special case of the weighted NPMLE (Bellach and Kosorok, 2026).
 
 ```{r quick}
-library(wnpmle)
-
 bdata <- bladder_prep()
 fit_bladder <- wnpmle_fit(
   Surv(time, status) ~ treat + num + size,
@@ -88,9 +210,7 @@ fit_bladder <- wnpmle_fit(
 fit_bladder
 ```
 
----
-
-## Example: hospital readmissions after colorectal cancer surgery
+### Example: hospital readmissions after colorectal cancer surgery
 
 The readmission data (Gonzalez et al., 2005) contain repeated hospital
 readmissions of 403 patients after surgery for colorectal cancer, with death
@@ -107,7 +227,7 @@ head(rdata)
 table(rdata$status)
 ```
 
-### Choosing the transformation
+#### Choosing the transformation
 
 `plot_tic()` fits both model classes over a grid of transformation
 parameters and plots AIC and TIC, with the logarithmic models ($r$) to the
@@ -148,7 +268,7 @@ model ($\rho = 1$) is 3.67 TIC units worse and is therefore not supported by
 TIC, whereas AIC, which ignores the dependence within patients and the
 estimated weights, does not distinguish it from the best model.
 
-### Fitting the selected model
+#### Fitting the selected model
 
 ```{r fit-readmission}
 fit_rd <- wnpmle_fit(
@@ -171,7 +291,7 @@ $\exp(\mu(t)) - 1$, where $\mu(t)$ is the marginal mean. For other
 transformation models, the size of the effect depends on time and is best
 illustrated with `predict()`.
 
-### Cumulative baseline mean
+#### Cumulative baseline mean
 
 `baseline()` returns the cumulative baseline mean with pointwise 95%
 confidence limits.
@@ -185,7 +305,7 @@ lines(bl$time, bl$lower, type = "s", lty = 2, col = "grey50")
 lines(bl$time, bl$upper, type = "s", lty = 2, col = "grey50")
 ```
 
-### Prediction, and the role of the terminal event
+#### Prediction, and the role of the terminal event
 
 `predict()` gives the marginal mean at new covariate values. The figure
 compares, for a man with Dukes' stage D and Charlson index $\ge 3$, without
@@ -253,20 +373,6 @@ marginal mean in the presence of death.
 
 ---
 
-## Competing risks
-
-With `type = "cmprsk"`, `wnpmle_fit()` fits the weighted NPMLE for the
-subdistribution of a competing risk (Bellach et al., 2019) in the same two
-classes of transformation models; the Box-Cox model with $\rho = 1$ is the
-Fine–Gray model. The data have one row per subject, with status 1 for the
-event of interest, 2 for the competing event and 0 for censoring.
-`predict()` then returns cumulative incidences, and `plot_tic()` and
-`plot_loglik()` work in the same way. An example with the liver transplant
-waiting-list data `survival::transplant` is given in `?wnpmle_fit`; a full
-section follows in a later version.
-
----
-
 ## Standard errors
 
 | Value | Description |
@@ -292,7 +398,7 @@ sets.
 | `logLik(fit)`, `AIC(fit)`, `BIC(fit)` | Log-likelihood and information criteria |
 | `TIC(fit)` | Takeuchi's information criterion |
 | `baseline(fit)` | Cumulative baseline mean with pointwise confidence limits |
-| `predict(fit, newdata)` | Marginal mean at new covariate values |
+| `predict(fit, newdata)` | Marginal mean (recurrent events) or cumulative incidence (competing risks) at new covariate values |
 | `plot_loglik()`, `plot_tic()` | AIC and TIC over the transformation parameter |
 | `plot(res)` | Redraw the results of `plot_loglik()` or `plot_tic()` without refitting |
 | `bladder_prep()`, `readmission_prep()` | Example data sets |
@@ -305,8 +411,12 @@ Bellach, A. and Kosorok, M.R. (2026). Pseudo-likelihood regression for the margi
 
 Bellach, A., Kosorok, M.R., Rüschendorf, L. and Fine, J.P. (2019). Weighted NPMLE for the subdistribution of a competing risk. *Journal of the American Statistical Association*, 114(525), 259–270. [doi:10.1080/01621459.2017.1401540](https://doi.org/10.1080/01621459.2017.1401540).
 
+Fine, J.P. and Gray, R.J. (1999). A proportional hazards model for the subdistribution of a competing risk. *Journal of the American Statistical Association*, 94(446), 496–509. [doi:10.1080/01621459.1999.10474144](https://doi.org/10.1080/01621459.1999.10474144).
+
 Ghosh, D. and Lin, D.Y. (2002). Marginal regression models for recurrent and terminal events. *Statistica Sinica*, 12, 663–688. [doi:10.17615/pt0g-y207](https://doi.org/10.17615/pt0g-y207).
 
 Gonzalez, J.R., Fernandez, E., Moreno, V., Ribes, J., Peris, M., Navarro, M., Cambray, M. and Borras, J.M. (2005). Sex differences in hospital readmission among colorectal cancer patients. *Journal of Epidemiology and Community Health*, 59(6), 506–511. [doi:10.1136/jech.2004.028902](https://doi.org/10.1136/jech.2004.028902).
+
+Kim, W.R., Therneau, T.M., Benson, J.T., Kremers, W.K., Rosen, C.B., Gores, G.J. and Dickson, E.R. (2006). Deaths on the liver transplant waiting list: an analysis of competing risks. *Hepatology*, 43(2), 345–351.
 
 Zeng, D. and Lin, D.Y. (2006). Semiparametric transformation models with random effects for recurrent events. *Biometrika*, 93(3), 627–640. [doi:10.1093/biomet/93.3.627](https://doi.org/10.1093/biomet/93.3.627).
