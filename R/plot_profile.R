@@ -55,6 +55,12 @@
   c(x[k], y[k])
 }
 
+# label for the optimum, e.g. "r-hat = 1.75"
+.opt_label <- function(fam, value) {
+  v <- format(round(value, 2))
+  if (fam == 1) bquote(hat(r) == .(v)) else bquote(hat(rho) == .(v))
+}
+
 .draw_profile <- function(r_grid, rho_grid, ll_log, ll_BC,
                           tic_log = NULL, tic_BC = NULL,
                           layout = c("panels", "joint"), relative = TRUE,
@@ -78,7 +84,7 @@
   col_main <- "black"; col_sec <- "grey60"; col_ref <- "grey70"
   ylim <- range(c(main_log$y, main_BC$y, sec_log$y, sec_BC$y, if (relative) c(0, -1)),
                 finite = TRUE)
-  ylim <- ylim + c(-0.04, 0.06) * diff(ylim)
+  ylim <- ylim + c(-0.04, 0.10) * diff(ylim)
   ylab <- if (relative) "Log-likelihood (relative)" else "Log-likelihood"
   leg_txt <- c(if (has_tic) c("TIC", "AIC") else main_label, "Optimum")
   leg_col <- c(if (has_tic) c(col_main, col_sec) else col_main, "black")
@@ -148,7 +154,11 @@
         text(f$x1, f$y1, labels = f$lab1, pos = if (j == 1) 3 else 4,
              offset = 0.8, xpd = NA)
       }
-      if (!is.null(f$opt)) points(f$opt[1], f$opt[2], pch = 17, cex = 1.2)
+      if (!is.null(f$opt)) {
+        points(f$opt[1], f$opt[2], pch = 17, cex = 1.2)
+        text(f$opt[1], f$opt[2], labels = .opt_label(j, f$opt[1]), pos = 3,
+             offset = 0.7, xpd = NA)
+      }
       if (legend && j == j_leg) draw_legend(f$corner)
     }
     return(invisible(NULL))
@@ -189,8 +199,13 @@
       text(1, y_rho1, labels = expression(rho == 1), pos = 4, offset = 0.8, xpd = NA)
     }
   }
-  if (best_fam == 1) points(-o_log[1], o_log[2], pch = 17, cex = 1.2)
-  if (best_fam == 2) points(o_BC[1],   o_BC[2],  pch = 17, cex = 1.2)
+  if (best_fam > 0) {
+    o  <- if (best_fam == 1) o_log else o_BC
+    xo <- if (best_fam == 1) -o[1] else o[1]
+    points(xo, o[2], pch = 17, cex = 1.2)
+    text(xo, o[2], labels = .opt_label(best_fam, o[1]), pos = 3, offset = 0.7,
+         xpd = NA)
+  }
   if (legend) {
     cvs <- c(list(sm(main_log, -1), sm(main_BC, 1)),
              if (has_tic) list(sm(sec_log, -1), sm(sec_BC, 1)))
