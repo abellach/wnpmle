@@ -13,14 +13,17 @@
   same layout as `plot_loglik()`. Both work for recurrent events and
   competing risks; the penalty is stored in the fit, so no second fit is
   needed.
-* `plot_loglik()` and `plot_tic()` have a new look: smooth curves (natural
-  splines through the grid points), one filled triangle at the overall
-  optimum, and a legend in the emptiest corner. New argument `layout`:
-  `"panels"` (logarithmic and Box-Cox side by side, as in Bellach et al.,
-  2019; default for competing risks) or `"joint"` (both families on one axis;
-  default for recurrent events). For competing risks the printed table says
-  "Fine-Gray" instead of "Ghosh-Lin", the axis ticks adapt to the grid, and
-  the plots no longer fail in a small RStudio plot pane ("invalid value
+* `plot_loglik()` and `plot_tic()` have a new look: AIC and TIC are shown
+  relative to their optimum (0 = best, dotted line at -1, i.e. a difference
+  of 2), as smooth curves (natural splines through the grid points), with one
+  filled triangle at the overall optimum and the legend in the emptiest
+  corner. New argument `layout`: `"panels"` (logarithmic and Box-Cox side by
+  side with a common y-axis, as in Bellach et al., 2019; default for
+  competing risks) or `"joint"` (both families on one axis; default for
+  recurrent events). Both functions now return an object of class
+  `"wnpmle_profile"`; `plot()` redraws it without refitting. For competing
+  risks the printed table says "Fine-Gray" instead of "Ghosh-Lin", and the
+  plots no longer fail in a small RStudio plot pane ("invalid value
   specified for graphical parameter pin").
 * `logLik()`, `AIC()` and `BIC()` now count the baseline jumps as
   parameters (`df` = number of coefficients + number of jumps). Differences

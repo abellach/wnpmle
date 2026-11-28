@@ -19,11 +19,14 @@
 #' @inheritParams plot_loglik
 #' @param rho_grid Box-Cox parameter values (default \code{seq(0.05, 1.2, by = 0.05)}).
 #' @param r_grid Logarithmic parameter values (default \code{seq(0.05, 1.2, by = 0.05)}).
-#' @param show_loglik Logical; if \code{TRUE} (default), the ordinary
-#'   log-likelihood (as in \code{\link{plot_loglik}}) is added in grey.
+#' @param show_loglik Logical; if \code{TRUE} (default), AIC (the ordinary
+#'   log-likelihood, as in \code{\link{plot_loglik}}) is added in grey.
 #'
-#' @return A data frame with columns \code{model}, \code{param}, \code{loglik},
-#'   \code{penalty}, \code{p}, \code{AIC} and \code{TIC}, invisibly.
+#' @return A data frame of class \code{"wnpmle_profile"} with columns
+#'   \code{model}, \code{param}, \code{loglik}, \code{penalty}, \code{p},
+#'   \code{AIC} and \code{TIC}, invisibly. Save it (\code{res <- plot_tic(...)})
+#'   to redraw the figure with \code{\link{plot.wnpmle_profile}} without
+#'   refitting.
 #'
 #' @seealso \code{\link{TIC}}, \code{\link{plot_loglik}}
 #'
@@ -45,7 +48,7 @@ plot_tic <- function(formula, data, id = "id",
                      layout      = NULL,
                      legend      = TRUE,
                      file        = NULL,
-                     width       = 6,
+                     width       = NULL,
                      height      = 4.5,
                      verbose     = TRUE,
                      ...) {
@@ -91,26 +94,6 @@ plot_tic <- function(formula, data, id = "id",
   res_BC  <- run_grid("boxcox", rho_grid, "Box-Cox")
   res_log <- run_grid("log",    r_grid,   "Log")
 
-  # TIC-corrected log-likelihood: loglik - (penalty - p) = p - TIC/2
-  corr <- function(m) m[, "loglik"] - (m[, "penalty"] - m[, "p"])
-
-  # ---- plot ----
-  type <- list(...)$type
-  if (is.null(layout))
-    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
-  if (!is.null(file)) pdf(file, width = width, height = height, useDingbats = FALSE)
-  .draw_profile(r_grid, rho_grid,
-                ll_log  = if (show_loglik) res_log[, "loglik"] else corr(res_log),
-                ll_BC   = if (show_loglik) res_BC[,  "loglik"] else corr(res_BC),
-                tic_log = if (show_loglik) corr(res_log),
-                tic_BC  = if (show_loglik) corr(res_BC),
-                layout = layout, type = type,
-                mark_points = mark_points, legend = legend)
-  if (!is.null(file)) {
-    dev.off()
-    cat("Plot saved to", file, "\n")
-  }
-
   # ---- report optima (smallest TIC) ----
   out <- data.frame(
     model = c(rep("log", length(r_grid)), rep("boxcox", length(rho_grid))),
@@ -137,5 +120,11 @@ plot_tic <- function(formula, data, id = "id",
   cat(sprintf("For comparison, largest log-likelihood (smallest AIC): rho = %s, r = %s\n",
               best_ll("boxcox"), best_ll("log")))
 
+  type <- list(...)$type
+  if (is.null(layout))
+    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
+  out <- .as_profile(out, layout, type)
+  plot(out, layout = layout, show_loglik = show_loglik, mark_points = mark_points,
+       legend = legend, file = file, width = width, height = height)
   invisible(out)
 }

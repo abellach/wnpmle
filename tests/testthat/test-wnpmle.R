@@ -118,3 +118,23 @@ test_that("TIC uses the stored penalty and agrees with the Fisher refit", {
   expect_named(d, c("TIC", "penalty", "p", "AIC", "loglik"))
   expect_equal(unname(d["AIC"]), AIC(fit))
 })
+
+test_that("plot.wnpmle_profile draws both layouts without refitting", {
+  # artificial profile results: no model fits needed
+  g  <- c(0.25, 0.5, 0.75, 1, 1.5, 2)
+  ll <- c(-12, -10.5, -10, -10.2, -11, -12.5)
+  pen <- rep(9.5, 12)
+  prof <- data.frame(model = rep(c("log", "boxcox"), each = 6),
+                     param = c(g, g), loglik = c(ll, ll - 2),
+                     penalty = pen, p = 10)
+  prof$AIC <- -2 * prof$loglik + 2 * prof$p
+  prof$TIC <- -2 * prof$loglik + 2 * prof$penalty
+  prof <- wnpmle:::.as_profile(prof, "panels", "cmprsk")
+  f <- tempfile(fileext = ".pdf")
+  expect_output(plot(prof, file = f), "Plot saved")
+  expect_true(file.exists(f))
+  grDevices::pdf(NULL)
+  expect_silent(plot(prof, layout = "joint"))
+  expect_silent(plot(prof, show_loglik = FALSE, relative = FALSE))
+  grDevices::dev.off()
+})

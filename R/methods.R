@@ -167,17 +167,24 @@ BIC.wnpmle <- function(object, ...) {
 #'   \code{"joint"} (both families on one axis, meeting at zero). Default:
 #'   \code{"panels"} for \code{type = "cmprsk"}, \code{"joint"} otherwise.
 #' @param legend Logical; add a legend (default \code{TRUE}). It is placed in
-#'   the emptiest corner. A filled triangle marks the optimum.
+#'   the emptiest corner. A filled triangle marks the optimum. The curves are
+#'   shown relative to their optimum (0 = best; \eqn{-\Delta\mathrm{AIC}/2}),
+#'   with a dotted line at -1, i.e. a difference of 2 in AIC; all
+#'   transformations have the same number of parameters, so the largest
+#'   log-likelihood is the smallest AIC.
 #' @param file Optional path to save the plot as a PDF (e.g.
 #'   \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 #'   current device.
-#' @param width,height Size of the PDF in inches (default 6 x 4.5); only used
+#' @param width,height Size of the PDF in inches (default width 7 for
+#'   \code{layout = "panels"}, 6 for \code{"joint"}; height 4.5); only used
 #'   when \code{file} is given.
 #' @param verbose Logical; print progress (default \code{TRUE}).
 #' @param ... Additional arguments passed to \code{\link{wnpmle_fit}}.
 #'
-#' @return A data frame with columns \code{model}, \code{param} and
-#'   \code{loglik}, invisibly.
+#' @return A data frame of class \code{"wnpmle_profile"} with columns
+#'   \code{model}, \code{param} and \code{loglik}, invisibly. Save it
+#'   (\code{res <- plot_loglik(...)}) to redraw the figure with
+#'   \code{\link{plot.wnpmle_profile}} without refitting.
 #'
 #' @examples
 #' \donttest{
@@ -198,7 +205,7 @@ plot_loglik <- function(formula, data, id = "id",
                         layout      = NULL,
                         legend      = TRUE,
                         file        = NULL,
-                        width       = 6,
+                        width       = NULL,
                         height      = 4.5,
                         verbose     = TRUE,
                         ...) {
@@ -251,18 +258,6 @@ plot_loglik <- function(formula, data, id = "id",
       cat("  Log:", k, "/", length(r_grid), "\n")
   }
 
-  # ---- plot ----
-  type <- list(...)$type
-  if (is.null(layout))
-    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
-  if (!is.null(file)) pdf(file, width = width, height = height, useDingbats = FALSE)
-  .draw_profile(r_grid, rho_grid, ll_log, ll_BC, layout = layout, type = type,
-                mark_points = mark_points, legend = legend)
-  if (!is.null(file)) {
-    dev.off()
-    cat("Plot saved to", file, "\n")
-  }
-
   # ---- report optima ----
   best_rho    <- rho_grid[which.max(ll_BC)]
   best_r      <- r_grid[which.max(ll_log)]
@@ -277,11 +272,17 @@ plot_loglik <- function(formula, data, id = "id",
   )
   print(tab_opt, row.names = FALSE)
 
-  invisible(data.frame(
+  type <- list(...)$type
+  if (is.null(layout))
+    layout <- if (identical(type, "cmprsk")) "panels" else "joint"
+  res <- .as_profile(data.frame(
     model  = c(rep("log", length(r_grid)),   rep("boxcox", length(rho_grid))),
     param  = c(r_grid,                        rho_grid),
     loglik = c(ll_log,                        ll_BC)
-  ))
+  ), layout, type)
+  plot(res, layout = layout, mark_points = mark_points, legend = legend,
+       file = file, width = width, height = height)
+  invisible(res)
 }
 
 
