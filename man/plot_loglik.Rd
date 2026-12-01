@@ -12,9 +12,11 @@ plot_loglik(
   r_grid = seq(0.01, 1.2, by = 0.01),
   tau = NULL,
   mark_points = TRUE,
+  layout = NULL,
+  legend = TRUE,
   file = NULL,
-  width = 6,
-  height = 4.5,
+  width = NULL,
+  height = NULL,
   verbose = TRUE,
   ...
 )
@@ -36,36 +38,59 @@ plot_loglik(
 maximum observed time in the data.}
 
 \item{mark_points}{Logical; if \code{TRUE} (default), marks reference
-points at rho=1 (open circle, Ghosh-Lin) and r=1 (filled circle,
-proportional odds model).}
+points at rho=1 (open circle; Ghosh-Lin model, or Fine-Gray model for
+\code{type = "cmprsk"}) and r=1 (filled circle, proportional odds model).}
+
+\item{layout}{\code{"joint"} (default: one panel, logarithmic left and
+Box-Cox right of a dotted line at zero, where the families meet) or
+\code{"panels"} (two panels side by side with a common y-axis).}
+
+\item{legend}{Logical; add a legend (default \code{TRUE}). The curves are
+shown relative to their optimum (0 = best; \eqn{-\Delta\mathrm{AIC}/2}),
+with a dotted line at -1, i.e. a difference of 2 in AIC; all
+transformations have the same number of parameters, so the largest
+log-likelihood is the smallest AIC. The layout \code{"joint"} is that of
+Figure 2 in Bellach and Kosorok (2026).}
 
 \item{file}{Optional path to save the plot as a PDF (e.g.
 \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 current device.}
 
-\item{width, height}{Size of the PDF in inches (default 6 x 4.5); only used
-when \code{file} is given.}
+\item{width, height}{Size of the PDF in inches; default 3.6 x 2.8 (pointsize
+9, as Figure 2 of Bellach and Kosorok, 2026) for \code{layout = "joint"},
+7 x 4.5 for \code{"panels"}; only used when \code{file} is given.}
 
 \item{verbose}{Logical; print progress (default \code{TRUE}).}
 
 \item{...}{Additional arguments passed to \code{\link{wnpmle_fit}}.}
 }
 \value{
-A data frame with columns \code{model}, \code{param} and
-\code{loglik}, invisibly.
+A data frame of class \code{"wnpmle_profile"} with columns
+\code{model}, \code{param} and \code{loglik}, invisibly. Save it
+(\code{res <- plot_loglik(...)}) to redraw the figure with
+\code{\link{plot.wnpmle_profile}} without refitting.
 }
 \description{
 Fits the model over a fine grid of transformation parameter values and
 plots the profile log-likelihood for both the Box-Cox and logarithmic
-transformation models on a single plot. The log transformation parameter
-r is shown on the left (negative axis) and the Box-Cox parameter rho on
-the right (positive axis), meeting at zero where both models coincide.
+transformation models in one panel (\code{layout = "joint"}, default): the
+log transformation parameter r to the left and the Box-Cox parameter rho to
+the right of a dotted line at zero, where the families meet
+(\eqn{\rho \to 0} is the log model with \eqn{r = 1}, \eqn{r \to 0} the
+Box-Cox model with \eqn{\rho = 1}). \code{layout = "panels"} gives two
+panels side by side. Curves are natural splines through the grid points. For
+competing risks the plot refers to the event coded 1; for another event,
+recode the
+status and call the function again.
 }
 \examples{
 \donttest{
 bdata <- bladder_prep()
 bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
+# a coarse grid keeps the example short; use finer grids in practice
 plot_loglik(Surv(time, status) ~ treat + num + size,
-            data = bdata_clean, id = "id")
+            data = bdata_clean, id = "id",
+            rho_grid = seq(0.2, 1.2, by = 0.2),
+            r_grid   = seq(0.2, 1.2, by = 0.2))
 }
 }

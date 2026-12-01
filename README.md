@@ -1,9 +1,9 @@
 # wnpmle
 
-**Weighted NPMLE for Recurrent Events with a Competing Terminal Event**
+**Weighted NPMLE for the Subdistribution of a Competing Risk and the Marginal Rate of Recurrent Events with a Competing Terminal Event**
 
 An R package implementing the weighted nonparametric maximum likelihood
-estimator (wNPMLE) for the marginal mean of recurrent events when a competing
+estimator (wNPMLE) for the marginal rate of recurrent events when a competing
 terminal event (e.g. death) is present.
 
 ## Background
@@ -125,15 +125,15 @@ subject with columns:
 
 If you use this package in your research, please cite:
 
-Bellach, A. and Kosorok, M.R. (2026). Weighted NPMLE for the marginal mean of
-recurrent events with a competing terminal event. *arXiv preprint* [arXiv:2605.25934](https://arxiv.org/abs/2605.25934)
+Bellach, A. and Kosorok, M.R. (2026). Pseudo-likelihood regression for the
+marginal rate of recurrent events with a competing terminal event. *arXiv preprint* [arXiv:2605.25934](https://arxiv.org/abs/2605.25934)
 
 ### BibTeX
 
 ```bibtex
 @misc{bellach2026wnpmle,
-  title         = {Weighted {NPMLE} for the marginal mean of recurrent events
-                   with a competing terminal event},
+  title         = {Pseudo-likelihood regression for the marginal rate of
+                   recurrent events with a competing terminal event},
   author        = {Bellach, Anna and Kosorok, Michael R.},
   year          = {2026},
   eprint        = {2605.25934},

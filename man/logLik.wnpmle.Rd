@@ -11,11 +11,12 @@
 
 \item{...}{Ignored.}
 }
-\description{
-Log-likelihood for wnpmle objects
-}
 \value{
 An object of class \code{"logLik"} with the log-likelihood value,
 degrees of freedom (\code{df}) equal to the number of regression
-coefficients, and number of observations (\code{nobs}).
+coefficients plus the number of baseline jumps, and number of
+observations (\code{nobs}).
+}
+\description{
+Log-likelihood for wnpmle objects
 }

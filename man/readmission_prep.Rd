@@ -27,7 +27,7 @@ A data frame with columns:
 \item{sex}{Factor with levels \code{"Male"}, \code{"Female"}.}
 \item{dukes}{Dukes' tumour stage: factor with levels \code{"A-B"},
 \code{"C"}, \code{"D"}.}
-\item{charlson}{Charlson comorbidity index (time-dependent): factor with
+\item{charlson}{Charlson comorbidity index at baseline: factor with
 levels \code{"0"}, \code{"1-2"}, \code{"3"}.}
 }
 \description{
@@ -35,19 +35,22 @@ Reads the hospital readmission data of 403 colorectal cancer patients
 (Gonzalez et al., 2005), shipped with \pkg{wnpmle} as a copy of the
 \code{readmission} data from the \pkg{frailtypack} package, and converts
 them to the format used by \code{\link{wnpmle_fit}}: one row per
-readmission (status 1) and one final row per patient, which is either death
-(status 2) or censoring (status 0).
+readmission (status 1), plus a final row for death (status 2) or censoring
+(status 0) unless the follow-up of a surviving patient ends with a
+readmission.
 }
 \details{
-The data contain 861 rows for 403 patients: 458 readmissions, 109 deaths
-and 294 censored follow-ups. The Charlson index may change between
-readmissions; each row carries the value recorded for that interval.
+The data contain 403 patients with 458 readmissions and 109 deaths. All covariates are taken at baseline (the
+first record of each patient), as required by the marginal rate model with
+external covariates; the Charlson index recorded later in follow-up is not
+used. This is the data set analysed in Bellach and Kosorok (2026).
 }
 \examples{
 rdata <- readmission_prep()
 head(rdata)
 table(rdata$status)
 table(readmission_prep(tau = 1460)$status)
+
 }
 \references{
 Gonzalez, J.R., Fernandez, E., Moreno, V., Ribes, J., Peris, M., Navarro, M.,

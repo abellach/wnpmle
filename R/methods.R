@@ -33,12 +33,15 @@ print.wnpmle <- function(x, ...) {
 #' @param object A \code{wnpmle} object.
 #' @param tau_grid Logical; if \code{TRUE} (default), also show Lambda at
 #'   tau/4, tau/2, and tau.
+#' @param times Optional numeric vector of time points at which the cumulative
+#'   baseline is shown instead of tau/4, tau/2 and tau, e.g.
+#'   \code{times = c(365, 730)}.
 #' @param ... Ignored.
 #' @return An object of class \code{summary.wnpmle}, printed with the
 #'   coefficient table and Lambda at tau/4, tau/2 and tau.
 #' @export
-summary.wnpmle <- function(object, tau_grid = TRUE, ...) {
-  structure(list(fit = object, tau_grid = tau_grid), class = "summary.wnpmle")
+summary.wnpmle <- function(object, tau_grid = TRUE, times = NULL, ...) {
+  structure(list(fit = object, tau_grid = tau_grid, times = times), class = "summary.wnpmle")
 }
 
 #' @export
@@ -47,7 +50,9 @@ print.summary.wnpmle <- function(x, ...) {
   tau_grid <- x$tau_grid
   print(object)
 
-  if (tau_grid) {
+  if (!is.null(x$times)) {
+    .print_baseline_at(object, x$times, "Cumulative baseline mean")
+  } else if (tau_grid) {
     tg <- object$t_grid
     if (all(tg > 0)) {
       cat("\nCumulative baseline mean at time grid:\n")
@@ -102,11 +107,12 @@ vcov.wnpmle <- function(object, ...) {
 #' @param ... Ignored.
 #' @return An object of class \code{"logLik"} with the log-likelihood value,
 #'   degrees of freedom (\code{df}) equal to the number of regression
-#'   coefficients, and number of observations (\code{nobs}).
+#'   coefficients plus the number of baseline jumps, and number of
+#'   observations (\code{nobs}).
 #' @export
 logLik.wnpmle <- function(object, ...) {
   val <- object$loglik
-  attr(val, "df")   <- length(object$coefficients)
+  attr(val, "df")   <- length(object$coefficients) + length(object$lambda)
   attr(val, "nobs") <- object$n
   class(val) <- "logLik"
   val
@@ -120,7 +126,7 @@ logLik.wnpmle <- function(object, ...) {
 #' @return A numeric scalar giving the AIC value.
 #' @export
 AIC.wnpmle <- function(object, ..., k = 2) {
-  p <- length(object$coefficients)
+  p <- length(object$coefficients) + length(object$lambda)
   -2 * object$loglik + k * p
 }
 
@@ -131,18 +137,23 @@ AIC.wnpmle <- function(object, ..., k = 2) {
 #' @return A numeric scalar giving the BIC value.
 #' @export
 BIC.wnpmle <- function(object, ...) {
-  p <- length(object$coefficients)
+  p <- length(object$coefficients) + length(object$lambda)
   -2 * object$loglik + log(object$n) * p
 }
-
 
 #' Log-likelihood profile plot for the transformation parameter
 #'
 #' Fits the model over a fine grid of transformation parameter values and
 #' plots the profile log-likelihood for both the Box-Cox and logarithmic
-#' transformation models on a single plot. The log transformation parameter
-#' r is shown on the left (negative axis) and the Box-Cox parameter rho on
-#' the right (positive axis), meeting at zero where both models coincide.
+#' transformation models in one panel (\code{layout = "joint"}, default): the
+#' log transformation parameter r to the left and the Box-Cox parameter rho to
+#' the right of a dotted line at zero, where the families meet
+#' (\eqn{\rho \to 0} is the log model with \eqn{r = 1}, \eqn{r \to 0} the
+#' Box-Cox model with \eqn{\rho = 1}). \code{layout = "panels"} gives two
+#' panels side by side. Curves are natural splines through the grid points. For
+#' competing risks the plot refers to the event coded 1; for another event,
+#' recode the
+#' status and call the function again.
 #'
 #' @param formula A formula as passed to \code{\link{wnpmle_fit}}.
 #' @param data A data frame.
@@ -154,25 +165,40 @@ BIC.wnpmle <- function(object, ...) {
 #' @param tau Optional truncation time. If \code{NULL} (default), uses the
 #'   maximum observed time in the data.
 #' @param mark_points Logical; if \code{TRUE} (default), marks reference
-#'   points at rho=1 (open circle, Ghosh-Lin) and r=1 (filled circle,
-#'   proportional odds model).
+#'   points at rho=1 (open circle; Ghosh-Lin model, or Fine-Gray model for
+#'   \code{type = "cmprsk"}) and r=1 (filled circle, proportional odds model).
+#' @param layout \code{"joint"} (default: one panel, logarithmic left and
+#'   Box-Cox right of a dotted line at zero, where the families meet) or
+#'   \code{"panels"} (two panels side by side with a common y-axis).
+#' @param legend Logical; add a legend (default \code{TRUE}). The curves are
+#'   shown relative to their optimum (0 = best; \eqn{-\Delta\mathrm{AIC}/2}),
+#'   with a dotted line at -1, i.e. a difference of 2 in AIC; all
+#'   transformations have the same number of parameters, so the largest
+#'   log-likelihood is the smallest AIC. The layout \code{"joint"} is that of
+#'   Figure 2 in Bellach and Kosorok (2026).
 #' @param file Optional path to save the plot as a PDF (e.g.
 #'   \code{"loglik_profile.pdf"}). If \code{NULL} (default), plots to the
 #'   current device.
-#' @param width,height Size of the PDF in inches (default 6 x 4.5); only used
-#'   when \code{file} is given.
+#' @param width,height Size of the PDF in inches; default 3.6 x 2.8 (pointsize
+#'   9, as Figure 2 of Bellach and Kosorok, 2026) for \code{layout = "joint"},
+#'   7 x 4.5 for \code{"panels"}; only used when \code{file} is given.
 #' @param verbose Logical; print progress (default \code{TRUE}).
 #' @param ... Additional arguments passed to \code{\link{wnpmle_fit}}.
 #'
-#' @return A data frame with columns \code{model}, \code{param} and
-#'   \code{loglik}, invisibly.
+#' @return A data frame of class \code{"wnpmle_profile"} with columns
+#'   \code{model}, \code{param} and \code{loglik}, invisibly. Save it
+#'   (\code{res <- plot_loglik(...)}) to redraw the figure with
+#'   \code{\link{plot.wnpmle_profile}} without refitting.
 #'
 #' @examples
 #' \donttest{
 #' bdata <- bladder_prep()
 #' bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
+#' # a coarse grid keeps the example short; use finer grids in practice
 #' plot_loglik(Surv(time, status) ~ treat + num + size,
-#'             data = bdata_clean, id = "id")
+#'             data = bdata_clean, id = "id",
+#'             rho_grid = seq(0.2, 1.2, by = 0.2),
+#'             r_grid   = seq(0.2, 1.2, by = 0.2))
 #' }
 #' @export
 plot_loglik <- function(formula, data, id = "id",
@@ -180,9 +206,11 @@ plot_loglik <- function(formula, data, id = "id",
                         r_grid      = seq(0.01, 1.2, by = 0.01),
                         tau         = NULL,
                         mark_points = TRUE,
+                        layout      = NULL,
+                        legend      = TRUE,
                         file        = NULL,
-                        width       = 6,
-                        height      = 4.5,
+                        width       = NULL,
+                        height      = NULL,
                         verbose     = TRUE,
                         ...) {
 
@@ -234,67 +262,6 @@ plot_loglik <- function(formula, data, id = "id",
       cat("  Log:", k, "/", length(r_grid), "\n")
   }
 
-  i_r1_val   <- which.min(abs(r_grid   - 1))
-  i_rho1_val <- which.min(abs(rho_grid - 1))
-
-  ll_BC.new    <- c(ll_log[i_r1_val],  ll_BC)
-  ll_log.new   <- c(ll_BC[i_rho1_val], ll_log)
-  rho_grid.new <- c(0, rho_grid)
-  r_grid.new   <- c(0, r_grid)
-
-  # ---- plot ----
-  if (!is.null(file)) pdf(file, width = width, height = height, useDingbats = FALSE)
-
-  oldpar <- par(no.readonly = TRUE)
-  on.exit(par(oldpar))
-
-  ylim_all <- range(c(ll_log.new, ll_BC.new), finite = TRUE)
-  max_r    <- ceiling(max(r_grid.new)   / 0.4) * 0.4
-  max_rho  <- ceiling(max(rho_grid.new) / 0.4) * 0.4
-  xlim_all <- c(-max_r, max_rho)
-
-  par(mar = c(5, 4.5, 3, 3), mgp = c(2.5, 0.5, 0), tcl = -0.25)
-
-  plot(NA, xlim = xlim_all, ylim = ylim_all,
-       xlab = "", ylab = "Log-likelihood", axes = FALSE)
-  box()
-
-  lines(-r_grid.new,   ll_log.new, lwd = 2, lty = 2)
-  lines(rho_grid.new,  ll_BC.new,  lwd = 2)
-  abline(v = 0, lty = 3, col = "grey60")
-
-  ticks_left  <- round(seq(-max_r,  0,       by = 0.4), 2)
-  ticks_right <- round(seq(0,       max_rho, by = 0.4), 2)
-  axis(1, at     = c(ticks_left, ticks_right[-1]),
-          labels = c(abs(ticks_left), ticks_right[-1]))
-  axis(2)
-
-  mtext("Transformation parameter", side = 1, line = 3.5)
-  mtext("r",             side = 1, at = -0.5 * max_r,   line = 2)
-  mtext(expression(rho), side = 1, at =  0.5 * max_rho, line = 2)
-
-  mtext("Logarithmic", side = 3, at = -0.5 * max_r,   cex = 0.9, line = 0.5)
-  mtext("Box-Cox",     side = 3, at =  0.5 * max_rho, cex = 0.9, line = 0.5)
-
-  if (mark_points) {
-    i_r1   <- which.min(abs(r_grid.new   - 1))
-    i_rho1 <- which.min(abs(rho_grid.new - 1))
-
-    # labels beside the points: "r = 1" to the right, "rho = 1" above,
-    # so that the curves do not run through them
-    points(-r_grid.new[i_r1],    ll_log.new[i_r1],  pch = 16, cex = 1)
-    text(-r_grid.new[i_r1], ll_log.new[i_r1], labels = "r = 1",
-         pos = 4, offset = 0.7, xpd = NA)
-    points(rho_grid.new[i_rho1], ll_BC.new[i_rho1], pch = 1,  cex = 1.5)
-    text(rho_grid.new[i_rho1], ll_BC.new[i_rho1], labels = expression(rho == 1),
-         pos = 3, offset = 0.9, xpd = NA)
-  }
-
-  if (!is.null(file)) {
-    dev.off()
-    cat("Plot saved to", file, "\n")
-  }
-
   # ---- report optima ----
   best_rho    <- rho_grid[which.max(ll_BC)]
   best_r      <- r_grid[which.max(ll_log)]
@@ -303,17 +270,22 @@ plot_loglik <- function(formula, data, id = "id",
 
   cat("\nOptimal transformation parameters:\n")
   tab_opt <- data.frame(
-    Model   = c("Box-Cox (Ghosh-Lin at rho=1)", "Log (Prop. odds at r=1)"),
+    Model   = .model_labels(list(...)$type),
     Parameter = c(paste("rho =", best_rho), paste("r =", best_r)),
     LogLik  = c(best_ll_bc, best_ll_log)
   )
   print(tab_opt, row.names = FALSE)
 
-  invisible(data.frame(
+  type <- list(...)$type
+  if (is.null(layout)) layout <- "joint"
+  res <- .as_profile(data.frame(
     model  = c(rep("log", length(r_grid)),   rep("boxcox", length(rho_grid))),
     param  = c(r_grid,                        rho_grid),
     loglik = c(ll_log,                        ll_BC)
-  ))
+  ), layout, type)
+  plot(res, layout = layout, mark_points = mark_points, legend = legend,
+       file = file, width = width, height = height)
+  invisible(res)
 }
 
 
@@ -340,7 +312,7 @@ plot_loglik <- function(formula, data, id = "id",
 #' bdata <- bladder_prep()
 #' bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
 #' fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
-#'                   data = bdata_clean, id = "id", model = "log", rho = 1)
+#'                   data = bdata_clean, id = "id", model = "log", r = 1)
 #' bl <- baseline(fit)
 #' head(bl)
 #' }
@@ -379,9 +351,6 @@ baseline <- function(object, conf_level = 0.95, ...) {
 #' @export
 plot.wnpmle <- function(x, conf_bands = TRUE, ...) {
   bl <- baseline(x)
-
-  oldpar <- par(no.readonly = TRUE)
-  on.exit(par(oldpar))
 
   plot(bl$time, bl$Lambda, type = "s",
        xlab = "Time", ylab = expression(hat(Lambda)(t)),
@@ -453,7 +422,7 @@ predict.wnpmle <- function(object, newdata = NULL, times = NULL,
       out$lower <- ci$lower
       out$upper <- ci$upper
     }
-    return(out)
+    return(.as_pred(out, "mu", NULL))
   }
 
   if (!is.null(object$.terms)) {
@@ -501,5 +470,23 @@ predict.wnpmle <- function(object, newdata = NULL, times = NULL,
       out[[paste0("upper_", i)]] <- ci$upper
     }
   }
-  out
+  .as_pred(out, "mu", newdata)
+}
+
+
+# cumulative baseline (step function) with SE at user-chosen times
+.print_baseline_at <- function(object, times, what) {
+  times <- sort(as.numeric(times))
+  k  <- findInterval(times, object$event_times)
+  L  <- ifelse(k > 0, object$Lambda[pmax(k, 1)], 0)
+  se <- if (is.null(object$se_Lambda) || all(is.na(object$se_Lambda))) {
+    rep(NA_real_, length(k))
+  } else ifelse(k > 0, object$se_Lambda[pmax(k, 1)], 0)
+  if (any(times > object$tau))
+    warning("some times are beyond tau = ", round(object$tau, 2),
+            "; the cumulative baseline is constant there.", call. = FALSE)
+  cat("\n", what, " at the chosen times:\n", sep = "")
+  tab <- cbind(Lambda = round(L, 4), SE = round(se, 4))
+  rownames(tab) <- paste0("A(", format(times), ")")
+  print(tab)
 }

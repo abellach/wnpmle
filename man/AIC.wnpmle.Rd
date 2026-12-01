@@ -13,9 +13,9 @@
 
 \item{k}{Penalty per parameter (default 2 for AIC).}
 }
-\description{
-AIC for wnpmle objects
-}
 \value{
 A numeric scalar giving the AIC value.
+}
+\description{
+AIC for wnpmle objects
 }

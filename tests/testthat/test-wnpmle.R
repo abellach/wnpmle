@@ -72,7 +72,6 @@ test_that("predict.wnpmle works for baseline and newdata", {
 })
 
 test_that("sandwich standard errors are finite for both models", {
-  skip_on_cran()   # compiles four extra TMB templates; too slow for CRAN checks
   skip_if_not_installed("survival")
   skip_if_not_installed("TMB")
 
@@ -87,3 +86,55 @@ test_that("sandwich standard errors are finite for both models", {
   }
 })
 
+test_that("bladder results are unchanged (Box-Cox rho = 1, tau = 59)", {
+  skip_if_not_installed("survival")
+  skip_if_not_installed("TMB")
+
+  # Reference values from wnpmle 0.1.3 (vignette comparison with Ghosh-Lin).
+  bdata <- bladder_prep()
+  fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
+                    data = bdata, id = "id", model = "boxcox", rho = 1, tau = 59)
+  expect_true(all(abs(unname(fit$coefficients) - c(-0.536, 0.173, -0.005)) < 1e-3))
+  expect_true(all(abs(unname(fit$se)           - c( 0.268, 0.059,  0.068)) < 1e-3))
+})
+
+test_that("TIC uses the stored penalty and agrees with the Fisher refit", {
+  skip_if_not_installed("survival")
+  skip_if_not_installed("TMB")
+
+  bdata <- bladder_prep()
+  fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
+                    data = bdata, id = "id", model = "boxcox", rho = 1)
+  ff  <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
+                    data = bdata, id = "id", model = "boxcox", rho = 1,
+                    se = "fisher")
+
+  # reference values from 2 Nov 2026 (commit 41c5109)
+  expect_equal(fit$tic_penalty, 134.7121, tolerance = 1e-5)
+  expect_equal(TIC(fit), 1636.576, tolerance = 1e-5)
+  expect_equal(TIC(fit), TIC(fit, fisher = ff), tolerance = 1e-6)
+
+  d <- TIC(fit, details = TRUE)
+  expect_named(d, c("TIC", "penalty", "p", "AIC", "loglik"))
+  expect_equal(unname(d["AIC"]), AIC(fit))
+})
+
+test_that("plot.wnpmle_profile draws both layouts without refitting", {
+  # artificial profile results: no model fits needed
+  g  <- c(0.25, 0.5, 0.75, 1, 1.5, 2)
+  ll <- c(-12, -10.5, -10, -10.2, -11, -12.5)
+  pen <- rep(9.5, 12)
+  prof <- data.frame(model = rep(c("log", "boxcox"), each = 6),
+                     param = c(g, g), loglik = c(ll, ll - 2),
+                     penalty = pen, p = 10)
+  prof$AIC <- -2 * prof$loglik + 2 * prof$p
+  prof$TIC <- -2 * prof$loglik + 2 * prof$penalty
+  prof <- wnpmle:::.as_profile(prof, "panels", "cmprsk")
+  f <- tempfile(fileext = ".pdf")
+  expect_output(plot(prof, file = f), "Plot saved")
+  expect_true(file.exists(f))
+  grDevices::pdf(NULL)
+  expect_silent(plot(prof, layout = "joint"))
+  expect_silent(plot(prof, show_loglik = FALSE, relative = FALSE))
+  grDevices::dev.off()
+})

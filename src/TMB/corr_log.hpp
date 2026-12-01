@@ -1,20 +1,20 @@
-// corr_BC_tmb.cpp
+// corr_log_tmb.cpp
 //
-// Censoring correction psi_subj (kappa_i in the paper) for the Box-Cox
+// Censoring correction psi_subj (kappa_i in the paper) for the logarithmic
 // recurrent-event model. Line-by-line translation of the R code in
-// sim_rec_BCrho2tau5_n100_10k_cluster.R, lines 324-386 (same names:
+// sim_rec_logrho2tau5_n100_10k_cluster.R, lines 288-350 (same names:
 // Mjk, Mju, q1, q21, q22, q, pi, hazn, Mu, psi_row, psi_subj).
 //
 // Returns psi_subj with the SAME sign as the R code, so the two can be
 // compared directly. In the meat use  gradi - psi_subj  (see check of 7 Oct).
 //
 // Usage in R (at the fitted parameters):
-//   obj_c <- MakeADFun(data_corr, parameters, DLL = "corr_BC_tmb", silent = TRUE)
+//   obj_c <- MakeADFun(data_corr, parameters, DLL = "corr_log_tmb", silent = TRUE)
 //   psi_subj <- obj_c$report(opt$par)$psi_subj
 //
 // The computation only runs in report(); the objective itself is 0.
 //
-// Data: the same as fn_BC_tmb.cpp, plus
+// Data: the same as fn_log_tmb.cpp, plus
 //   ind1  (num1): M1$ind,  row position of each recurrent event
 //   ind2  (num2): M2$ind,  row position of each terminal event
 //   ind02 (n02):  M02$ind, row position of each censored/terminal row
@@ -22,11 +22,21 @@
 //   id02  (n02):  subject of each censored/terminal row, 0-based (M02$id - 1)
 //   numi:         number of subjects
 //
-#define TMB_LIB_INIT R_init_corr_BC_tmb
-#include <TMB.hpp>
+//
+// Model "corr_log" of the wnpmle library. Called from src/wnpmle.cpp when the
+// data list passed to MakeADFun() contains model = "corr_log".
+// The code between the two marker lines is the original stand-alone
+// template; only its first line was changed (objective_function -> model).
+#ifndef CORR_LOG_HPP
+#define CORR_LOG_HPP
 
+#undef TMB_OBJECTIVE_PTR
+#define TMB_OBJECTIVE_PTR obj
+
+namespace wnpmle_corr_log {
+// ---- original template begins ----
 template<class Type>
-Type objective_function<Type>::operator()()
+Type model(objective_function<Type>* obj)
 {
   DATA_MATRIX(cov1);
   DATA_MATRIX(cov2);
@@ -35,7 +45,7 @@ Type objective_function<Type>::operator()()
   DATA_IVECTOR(idx2);
   DATA_VECTOR(kmc1);
   DATA_VECTOR(kmc2);
-  DATA_SCALAR(rho);
+  DATA_SCALAR(r);
   DATA_IVECTOR(ind1);
   DATA_IVECTOR(ind2);
   DATA_IVECTOR(ind02);
@@ -69,8 +79,8 @@ Type objective_function<Type>::operator()()
       for (int k = 0; k < num1; ++k) {
         wnew(j, k) = (ind1(k) > ind2(j)) ? kmc1(k) / kmc2(j) : Type(0);
         Type MzbL  = e2(j) * Lambda(k);
-        MG1(j, k)  = pow(Type(1) + MzbL, rho - Type(1));
-        MG2(j, k)  = (rho - Type(1)) * pow(Type(1) + MzbL, rho - Type(2));
+        MG1(j, k)  = Type(1) / (Type(1) + r * MzbL);
+        MG2(j, k)  = -r / pow(Type(1) + r * MzbL, Type(2));
       }
     }
 
@@ -147,3 +157,10 @@ Type objective_function<Type>::operator()()
 
   return Type(0);
 }
+// ---- original template ends ----
+} // namespace wnpmle_corr_log
+
+#undef TMB_OBJECTIVE_PTR
+#define TMB_OBJECTIVE_PTR this
+
+#endif

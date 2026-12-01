@@ -19,8 +19,8 @@ A data frame with columns:
 \item{lambda}{Estimated baseline increments.}
 \item{Lambda}{Estimated cumulative baseline mean.}
 \item{se_Lambda}{Standard error of Lambda (if SE was estimated).}
-\item{lower}{Lower confidence band for Lambda.}
-\item{upper}{Upper confidence band for Lambda.}
+\item{lower}{Lower pointwise confidence band for Lambda.}
+\item{upper}{Upper pointwise confidence band for Lambda.}
 }
 \description{
 Returns a data frame with the estimated cumulative baseline mean function
@@ -32,7 +32,7 @@ pointwise 95\% confidence intervals.
 bdata <- bladder_prep()
 bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
 fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
-                  data = bdata_clean, id = "id", model = "log", rho = 1)
+                  data = bdata_clean, id = "id", model = "log", r = 1)
 bl <- baseline(fit)
 head(bl)
 }
