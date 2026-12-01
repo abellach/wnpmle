@@ -2,7 +2,7 @@
 
 ## Authors
 
-- **Anna Bellach**. Author, maintainer.
+- **[Anna Bellach](https://abellach.github.io/)**. Author, maintainer.
 
 ## Citation
 
