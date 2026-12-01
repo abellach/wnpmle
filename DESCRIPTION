@@ -32,7 +32,7 @@ LinkingTo: TMB, RcppEigen
 Suggests: testthat (>= 3.0.0), knitr, rmarkdown
 Config/testthat/edition: 3
 VignetteBuilder: knitr
-URL: https://github.com/abellach/wnpmle
+URL: https://github.com/abellach/wnpmle, https://abellach.github.io/wnpmle/
 BugReports: https://github.com/abellach/wnpmle/issues
 Author: Anna Bellach [aut, cre]
 Maintainer: Anna Bellach <abellach.biostat@gmail.com>
