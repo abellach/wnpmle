@@ -23,10 +23,13 @@
 #'   right censoring).
 #' @param model Transformation model: \code{"boxcox"} (default) or
 #'   \code{"log"}.
-#' @param rho Transformation parameter. For \code{model = "boxcox"}, this is
-#'   the Box-Cox parameter rho (default 1, i.e. linear/proportional means
-#'   model). For \code{model = "log"}, this is the parameter r in
-#'   \code{G(x) = log(1 + r*x) / r} (default 1).
+#' @param rho Box-Cox parameter rho for \code{model = "boxcox"} (default 1:
+#'   the Ghosh-Lin model, or the Fine-Gray model for \code{type = "cmprsk"}).
+#'   For \code{model = "log"}, use \code{r}; \code{rho} is still accepted
+#'   there for backward compatibility.
+#' @param r Parameter r of the logarithmic model,
+#'   \code{G(x) = log(1 + r*x) / r}, for \code{model = "log"} (default 1:
+#'   the proportional odds model). Not used for \code{model = "boxcox"}.
 #' @param tau Follow-up truncation time. Kaplan-Meier censoring weights are
 #'   truncated at \code{tau}. If \code{NULL} (default), uses the maximum
 #'   observed time.
@@ -97,7 +100,7 @@
 #' 
 #'   fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
 #'                     data = bladder2_prepped, id = "id",
-#'                     model = "log", rho = 1)
+#'                     model = "log", r = 1)
 #'   summary(fit)
 #'
 #'   # competing risks: liver transplant (event of interest) versus
@@ -119,6 +122,7 @@ wnpmle_fit <- function(formula,
                                    "cmprsk_ltrc"),
                        model   = c("boxcox", "log"),
                        rho     = 1,
+                       r       = NULL,
                        tau     = NULL,
                        se      = c("sandwich_adj", "sandwich",
                                    "fisher", "none"),
@@ -130,6 +134,15 @@ wnpmle_fit <- function(formula,
   type  <- match.arg(type)
   model <- match.arg(model)
   se    <- match.arg(se)
+
+  if (!is.null(r)) {
+    if (model == "boxcox")
+      stop("'r' is the parameter of the logarithmic model (model = \"log\"); ",
+           "use 'rho' for model = \"boxcox\".", call. = FALSE)
+    if (!missing(rho))
+      stop("give either 'r' or 'rho' for model = \"log\", not both.", call. = FALSE)
+    rho <- r
+  }
 
   if (type == "cmprsk") {
     return(.wnpmle_fit_cmprsk(formula, data, id, model, rho, tau, se,

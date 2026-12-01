@@ -231,15 +231,17 @@ print.wnpmle_cmprsk <- function(x, ...) {
 
 #' @rdname summary.wnpmle
 #' @export
-summary.wnpmle_cmprsk <- function(object, tau_grid = TRUE, ...) {
-  structure(list(fit = object, tau_grid = tau_grid), class = "summary.wnpmle_cmprsk")
+summary.wnpmle_cmprsk <- function(object, tau_grid = TRUE, times = NULL, ...) {
+  structure(list(fit = object, tau_grid = tau_grid, times = times), class = "summary.wnpmle_cmprsk")
 }
 
 #' @export
 print.summary.wnpmle_cmprsk <- function(x, ...) {
   object <- x$fit
   print(object)
-  if (x$tau_grid) {
+  if (!is.null(x$times)) {
+    .print_baseline_at(object, x$times, "Cumulative baseline function")
+  } else if (x$tau_grid) {
     tg <- object$t_grid
     if (all(tg > 0)) {
       cat("\nCumulative baseline function at time grid:\n")
@@ -294,5 +296,6 @@ predict.wnpmle_cmprsk <- function(object, newdata = NULL, times = NULL,
   nm <- names(p)
   for (k in setdiff(nm, "time")) p[[k]] <- to_cif(p[[k]])
   names(p) <- sub("^mu", "cif", nm)
+  attr(p, "what") <- "cif"
   p
 }

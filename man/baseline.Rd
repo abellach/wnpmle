@@ -32,7 +32,7 @@ pointwise 95\% confidence intervals.
 bdata <- bladder_prep()
 bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
 fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
-                  data = bdata_clean, id = "id", model = "log", rho = 1)
+                  data = bdata_clean, id = "id", model = "log", r = 1)
 bl <- baseline(fit)
 head(bl)
 }

@@ -1,6 +1,5 @@
 Package: wnpmle
-Title: Weighted NPMLE for the Subdistribution of a Competing Risk and the
-    Marginal Rate of Recurrent Events with a Competing Terminal Event
+Title: Weighted NPMLE for Competing Risks and Recurrent Events with a Competing Terminal Event
 Version: 0.2.0
 Authors@R: 
     person("Anna", "Bellach",

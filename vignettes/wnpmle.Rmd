@@ -21,8 +21,8 @@ knitr::opts_chunk$set(
 ## Overview
 
 The `wnpmle` package implements weighted nonparametric maximum likelihood
-estimators (wNPMLE) for two related problems, in two large classes of
-semiparametric transformation models:
+estimators (wNPMLE) for time-to-event data with competing terminal events,
+in two large classes of semiparametric transformation models:
 
 1. **Competing risks** (`type = "cmprsk"`): regression for the subdistribution
    of a competing risk, i.e. the cumulative incidence of the event of interest
@@ -40,12 +40,12 @@ semiparametric transformation models:
    logarithmic model with $r = 1$ is the proportional odds model, in which
    $1 - \exp(\beta)$ is the relative change of the odds.
 
-The proportionality assumption of the Fine–Gray model for the cumulative
-incidence and of the Ghosh–Lin model for the marginal mean need not hold
-(Bellach et al., 2019): with competing (terminal) events, the cumulative
-incidence and the marginal mean flatten over time. If a covariate also affects
-the competing (terminal) event, it affects how quickly the slope decreases, so
-that its effect can change over time. The Box–Cox and logarithmic transformation
+The Fine–Gray model for the cumulative incidence and the Ghosh–Lin model for
+the marginal mean are valid under a proportionality assumption. With
+competing (terminal) events, this assumption can be violated (Bellach et al.,
+2019): the cumulative incidence and the marginal mean flatten over time, and a
+covariate that also affects the competing (terminal) event changes how quickly
+they flatten, so that its effect changes over time. The Box–Cox and logarithmic transformation
 models extend these models to two large classes of semiparametric models with
 non-proportional covariate effects: the transformation parameter determines
 how the effect of a covariate changes over time, with the Fine–Gray and
@@ -61,11 +61,12 @@ the fitted model for any covariate values, with pointwise confidence limits
 (`predict()`). This shows the size of covariate effects also for
 transformations in which the coefficients have no direct interpretation.
 
-In both cases, subjects who experience the competing (terminal) event are
-incorporated in the risk set, akin to a cure fraction, and their unobserved
-censoring times are accounted for by inverse probability of censoring weighting (IPCW). This gives consistent
-and direct predictions of the cumulative incidence and of the marginal mean,
-respectively.
+Subjects who experience the competing (terminal) event remain in a
+pseudo-risk set, and their unobserved censoring times are accounted for by
+inverse probability of censoring weighting (IPCW). This allows direct
+prediction of the cumulative incidence with competing risks and of the
+marginal mean with recurrent and terminal events for specific sets of
+covariates.
 
 | Models | Link function G(x) | Special cases |
 |-------|---------------------|---------------|
@@ -122,6 +123,12 @@ fit_fg <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
 summary(fit_fg)
 ```
 
+As in Bellach, Kosorok, Rüschendorf and Fine (2019), the censoring weights are
+stabilised by censoring the last subjects just after `tau` once the
+Kaplan–Meier estimate of the censoring distribution drops below 0.05. Here
+this concerns one transplant, so `summary()` reports 616 transplants and 75
+censored waiting times.
+
 ### Choosing the transformation
 
 `plot_tic()` fits both model classes over a grid of transformation
@@ -149,17 +156,20 @@ log-likelihood (smallest AIC) is at $r = 1.5$. The Fine–Gray model
 
 ```{r tp-fit}
 fit_tp <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
-                     type = "cmprsk", model = "log", rho = 1.75)
+                     type = "cmprsk", model = "log", r = 1.75)
 summary(fit_tp)
 ```
 
-### Prediction
+### Individualized prediction of the cumulative incidence
 
 For competing risks, `predict()` returns the cumulative incidence of the event
 of interest with pointwise 95% confidence limits. The figure shows the
 cumulative incidence of transplantation for a 50-year-old man with blood
 type A or O under the selected model (solid, with confidence bands) and under
 the Fine–Gray model (dashed), and the difference between blood types A and O.
+
+`plot()` draws the predicted curves with their confidence bands;
+`add = TRUE` adds the curves of a second model as dashed lines.
 
 ```{r tp-predict, fig.width = 7.5, fig.height = 3.5}
 newdat <- data.frame(age = 50, sex = factor("m", levels = levels(tp$sex)),
@@ -171,16 +181,10 @@ yrs    <- times / 365.25
 gcol   <- c("black", "grey55")                  # blood type A, O
 
 op <- par(mfrow = c(1, 2), mar = c(4, 4, 1, 0.8), mgp = c(2.4, 0.7, 0), tcl = -0.3)
-plot(NA, xlim = range(yrs), ylim = c(0, 1), xaxs = "i", yaxs = "i",
-     xlab = "Years on the waiting list", ylab = "Cumulative incidence of transplant")
-for (k in 1:2)
-  polygon(c(yrs, rev(yrs)),
-          c(p_tp[[paste0("lower_", k)]], rev(p_tp[[paste0("upper_", k)]])),
-          col = adjustcolor(gcol[k], 0.15), border = NA)
-for (k in 1:2) {
-  lines(yrs, p_tp[[paste0("cif_", k)]], lwd = 2,   lty = 1, col = gcol[k])
-  lines(yrs, p_fg[[paste0("cif_", k)]], lwd = 1.5, lty = 2, col = gcol[k])
-}
+plot(p_tp, xscale = 365.25, type = "l", ylim = c(0, 1), xaxs = "i", yaxs = "i",
+     legend = FALSE, xlab = "Years on the waiting list",
+     ylab = "Cumulative incidence of transplant")
+plot(p_fg, add = TRUE, xscale = 365.25, type = "l")
 legend("bottomright", bty = "n", cex = 0.75, seg.len = 3,
        legend = c("A, log (r = 1.75)", "A, Fine–Gray", "O, log (r = 1.75)", "O, Fine–Gray"),
        col = gcol[c(1, 1, 2, 2)], lty = c(1, 2, 1, 2), lwd = c(2, 1.5, 2, 1.5))
@@ -330,72 +334,37 @@ lines(bl$time, bl$lower, type = "s", lty = 2, col = "grey50")
 lines(bl$time, bl$upper, type = "s", lty = 2, col = "grey50")
 ```
 
-#### Prediction, and the role of the terminal event
+#### Individualized prediction of the marginal mean
 
-`predict()` gives the marginal mean at new covariate values. The figure
-compares, for a man with Dukes' stage D and Charlson index $\ge 3$, without
-and with chemotherapy, the expected number of readmissions within three years
-under the selected model ($\rho = 0.37$), under the Ghosh–Lin model
-($\rho = 1$), under the Zeng–Lin model, which treats death as censoring and
-thus estimates the mean conditional on survival, and under a negative
-binomial model for the number of readmissions per year of follow-up.
+`predict()` gives the marginal mean at new covariate values. The figure shows
+the expected number of readmissions within three years for a man with Dukes'
+stage D and Charlson index $\ge 3$, without and with chemotherapy, under the
+selected model ($\rho = 0.37$, solid, with confidence bands) and under the
+Ghosh–Lin model ($\rho = 1$, dashed). For a comparison with other
+approaches, see Bellach and Kosorok (2026).
 
-```{r predict, fig.width = 7.5, fig.height = 3.5}
-tau_plot <- 365 * 3
+```{r predict}
 newd <- data.frame(chemo    = factor(c("NonTreated", "Treated"), levels = levels(rdata$chemo)),
                    sex      = factor("Male", levels = levels(rdata$sex)),
                    dukes    = factor("D",    levels = levels(rdata$dukes)),
                    charlson = factor("3",    levels = levels(rdata$charlson)))
-form <- Surv(time, status) ~ chemo + sex + dukes + charlson
+fit_gl <- wnpmle_fit(Surv(time, status) ~ chemo + sex + dukes + charlson,
+                     data = rdata, id = "id", model = "boxcox", rho = 1, se = "none")
+tt   <- seq(0, 365 * 3, by = 1)
+p_rd <- predict(fit_rd, newdata = newd, times = tt)
+p_gl <- predict(fit_gl, newdata = newd, times = tt)
 
-fit_gl <- wnpmle_fit(form, data = rdata, id = "id", model = "boxcox", rho = 1, se = "none")
-rd_zl  <- transform(rdata, status = ifelse(status == 2, 0L, status))   # death as censoring
-fit_zl <- wnpmle_fit(form, data = rd_zl, id = "id", model = "boxcox", rho = 1, se = "none")
-
-curve_pred <- function(f) {
-  tt <- c(0, sort(unique(f$event_times[f$event_times <= tau_plot])))
-  predict(f, newdata = newd, times = tt, conf_int = FALSE)
-}
-cur <- list(zl = curve_pred(fit_zl), gl = curve_pred(fit_gl), sel = curve_pred(fit_rd))
-
-# negative binomial model for the number of readmissions per year
-s <- rdata[!duplicated(rdata$id), c("id", "chemo", "sex", "dukes", "charlson")]
-s$events   <- as.numeric(tapply(rdata$status == 1, rdata$id, sum)[as.character(s$id)])
-s$pt_years <- as.numeric(tapply(rdata$time, rdata$id, max)[as.character(s$id)]) / 365.25
-s <- subset(s, pt_years > 0)
-fit_nb  <- MASS::glm.nb(events ~ chemo + sex + dukes + charlson + offset(log(pt_years)), data = s)
-rate_nb <- predict(fit_nb, newdata = cbind(newd, pt_years = 1), type = "response")
-
-lines_ext <- function(t, y, ...) lines(c(t, tau_plot), c(y, tail(y, 1)), type = "s", ...)
-ymax <- 1.12 * max(rate_nb * tau_plot / 365.25, unlist(lapply(cur, function(p) c(p$mu_1, p$mu_2))))
-op <- par(mfrow = c(1, 2))
-for (k in 1:2) {
-  par(mar = if (k == 1) c(3.5, 3.8, 2, 0.1) else c(3.5, 0.1, 2, 0.5),
-      mgp = c(1.8, 0.4, 0), tcl = -0.25)
-  plot(NA, xlim = c(0, tau_plot), ylim = c(0, ymax), xaxs = "i", yaxs = "i",
-       xlab = "Time in days", ylab = if (k == 1) "Predicted marginal mean" else "",
-       main = c("No chemotherapy", "Chemotherapy")[k], axes = FALSE)
-  axis(1, at = seq(0, 1000, 200)); if (k == 1) axis(2); box()
-  tt <- seq(0, tau_plot, 1)
-  lines(tt, rate_nb[k] * tt / 365.25, lwd = 2, lty = 3)
-  lines_ext(cur$zl$time,  cur$zl[[paste0("mu_", k)]],  lwd = 2, lty = 2)
-  lines_ext(cur$gl$time,  cur$gl[[paste0("mu_", k)]],  lwd = 2, lty = 4)
-  lines_ext(cur$sel$time, cur$sel[[paste0("mu_", k)]], lwd = 2, lty = 1)
-  if (k == 1) legend("topleft", bty = "n", cex = 0.7, lwd = 2, seg.len = 2.5,
-                     lty = c(3, 2, 4, 1),
-                     legend = c("negative binomial",
-                                expression("Zeng–Lin, " * rho == 1),
-                                expression("pseudo-likelihood, " * rho == 1),
-                                expression("pseudo-likelihood, " * rho == 0.37)))
-}
-par(op)
+plot(p_rd, legend = FALSE, xaxs = "i", yaxs = "i",
+     xlab = "Days since surgery", ylab = "Expected number of readmissions")
+plot(p_gl, add = TRUE)
+legend("topleft", bty = "n", cex = 0.75, seg.len = 3,
+       legend = c(expression("No chemotherapy, " * rho == 0.37),
+                  "No chemotherapy, Ghosh–Lin",
+                  expression("Chemotherapy, " * rho == 0.37),
+                  "Chemotherapy, Ghosh–Lin"),
+       col = c("black", "black", "grey55", "grey55"),
+       lty = c(1, 2, 1, 2), lwd = c(2, 1.5, 2, 1.5))
 ```
-
-Treating death as censoring (Zeng–Lin) and the negative binomial model, which
-uses only the time under observation, overestimate the expected number of
-readmissions, because patients who die cannot be readmitted. The
-pseudo-likelihood estimator keeps them in a pseudo-risk set and estimates the
-marginal mean in the presence of death.
 
 ---
 
@@ -418,7 +387,7 @@ sets.
 | Function | Description |
 |--------|-------------|
 | `print(fit)` | Compact coefficient table with z-values and p-values |
-| `summary(fit)` | Adds the cumulative baseline at tau/4, tau/2, tau |
+| `summary(fit)` | Adds the cumulative baseline at tau/4, tau/2, tau, or at chosen times (`times = ...`) |
 | `coef(fit)` | Named coefficient vector |
 | `vcov(fit)` | Full variance-covariance matrix for (beta, Lambda) |
 | `logLik(fit)`, `AIC(fit)`, `BIC(fit)` | Log-likelihood and information criteria |

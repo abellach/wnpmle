@@ -1,5 +1,17 @@
 # wnpmle 0.2.0
 
+* `summary()` has a new argument `times` to show the cumulative baseline at
+  chosen time points instead of tau/4, tau/2 and tau, e.g.
+  `summary(fit, times = c(365, 730))`.
+* New: `plot()` for the results of `predict()` (class `"wnpmle_pred"`, still a
+  data frame): one curve per row of `newdata` with pointwise confidence bands,
+  grey shades by default, legend in the emptiest corner; `add = TRUE` adds a
+  second model as dashed lines, `xscale = 365.25` shows days in years. Colours,
+  line types, bands, labels and legend position can be changed.
+* `wnpmle_fit()` has a new argument `r` for the logarithmic model
+  (`model = "log", r = 1` is the proportional odds model); `rho` is now only
+  the Box-Cox parameter. Old code with `model = "log", rho = ...` still works.
+  Giving `r` with `model = "boxcox"` is an error.
 * New: competing risks, `wnpmle_fit(..., type = "cmprsk")`. Weighted NPMLE
   for the subdistribution of a competing risk (Bellach, Kosorok, Rüschendorf
   and Fine, 2019) in the Box-Cox and logarithmic transformation models

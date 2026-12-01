@@ -33,12 +33,15 @@ print.wnpmle <- function(x, ...) {
 #' @param object A \code{wnpmle} object.
 #' @param tau_grid Logical; if \code{TRUE} (default), also show Lambda at
 #'   tau/4, tau/2, and tau.
+#' @param times Optional numeric vector of time points at which the cumulative
+#'   baseline is shown instead of tau/4, tau/2 and tau, e.g.
+#'   \code{times = c(365, 730)}.
 #' @param ... Ignored.
 #' @return An object of class \code{summary.wnpmle}, printed with the
 #'   coefficient table and Lambda at tau/4, tau/2 and tau.
 #' @export
-summary.wnpmle <- function(object, tau_grid = TRUE, ...) {
-  structure(list(fit = object, tau_grid = tau_grid), class = "summary.wnpmle")
+summary.wnpmle <- function(object, tau_grid = TRUE, times = NULL, ...) {
+  structure(list(fit = object, tau_grid = tau_grid, times = times), class = "summary.wnpmle")
 }
 
 #' @export
@@ -47,7 +50,9 @@ print.summary.wnpmle <- function(x, ...) {
   tau_grid <- x$tau_grid
   print(object)
 
-  if (tau_grid) {
+  if (!is.null(x$times)) {
+    .print_baseline_at(object, x$times, "Cumulative baseline mean")
+  } else if (tau_grid) {
     tg <- object$t_grid
     if (all(tg > 0)) {
       cat("\nCumulative baseline mean at time grid:\n")
@@ -307,7 +312,7 @@ plot_loglik <- function(formula, data, id = "id",
 #' bdata <- bladder_prep()
 #' bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
 #' fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
-#'                   data = bdata_clean, id = "id", model = "log", rho = 1)
+#'                   data = bdata_clean, id = "id", model = "log", r = 1)
 #' bl <- baseline(fit)
 #' head(bl)
 #' }
@@ -417,7 +422,7 @@ predict.wnpmle <- function(object, newdata = NULL, times = NULL,
       out$lower <- ci$lower
       out$upper <- ci$upper
     }
-    return(out)
+    return(.as_pred(out, "mu", NULL))
   }
 
   if (!is.null(object$.terms)) {
@@ -465,5 +470,23 @@ predict.wnpmle <- function(object, newdata = NULL, times = NULL,
       out[[paste0("upper_", i)]] <- ci$upper
     }
   }
-  out
+  .as_pred(out, "mu", newdata)
+}
+
+
+# cumulative baseline (step function) with SE at user-chosen times
+.print_baseline_at <- function(object, times, what) {
+  times <- sort(as.numeric(times))
+  k  <- findInterval(times, object$event_times)
+  L  <- ifelse(k > 0, object$Lambda[pmax(k, 1)], 0)
+  se <- if (is.null(object$se_Lambda) || all(is.na(object$se_Lambda))) {
+    rep(NA_real_, length(k))
+  } else ifelse(k > 0, object$se_Lambda[pmax(k, 1)], 0)
+  if (any(times > object$tau))
+    warning("some times are beyond tau = ", round(object$tau, 2),
+            "; the cumulative baseline is constant there.", call. = FALSE)
+  cat("\n", what, " at the chosen times:\n", sep = "")
+  tab <- cbind(Lambda = round(L, 4), SE = round(se, 4))
+  rownames(tab) <- paste0("A(", format(times), ")")
+  print(tab)
 }

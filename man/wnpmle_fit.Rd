@@ -11,6 +11,7 @@ wnpmle_fit(
   type = c("recurrent", "cmprsk", "cmprsk_ltrc"),
   model = c("boxcox", "log"),
   rho = 1,
+  r = NULL,
   tau = NULL,
   se = c("sandwich_adj", "sandwich", "fisher", "none"),
   init_beta = NULL,
@@ -40,10 +41,14 @@ right censoring).}
 \item{model}{Transformation model: \code{"boxcox"} (default) or
 \code{"log"}.}
 
-\item{rho}{Transformation parameter. For \code{model = "boxcox"}, this is
-the Box-Cox parameter rho (default 1, i.e. linear/proportional means
-model). For \code{model = "log"}, this is the parameter r in
-\code{G(x) = log(1 + r*x) / r} (default 1).}
+\item{rho}{Box-Cox parameter rho for \code{model = "boxcox"} (default 1:
+the Ghosh-Lin model, or the Fine-Gray model for \code{type = "cmprsk"}).
+For \code{model = "log"}, use \code{r}; \code{rho} is still accepted
+there for backward compatibility.}
+
+\item{r}{Parameter r of the logarithmic model,
+\code{G(x) = log(1 + r*x) / r}, for \code{model = "log"} (default 1:
+the proportional odds model). Not used for \code{model = "boxcox"}.}
 
 \item{tau}{Follow-up truncation time. Kaplan-Meier censoring weights are
 truncated at \code{tau}. If \code{NULL} (default), uses the maximum
@@ -119,7 +124,7 @@ for the Kaplan-Meier censoring weight estimation.
 
   fit <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
                     data = bladder2_prepped, id = "id",
-                    model = "log", rho = 1)
+                    model = "log", r = 1)
   summary(fit)
 
   # competing risks: liver transplant (event of interest) versus

@@ -5,15 +5,19 @@
 \alias{summary.wnpmle}
 \title{Summary method for wnpmle objects}
 \usage{
-\method{summary}{wnpmle_cmprsk}(object, tau_grid = TRUE, ...)
+\method{summary}{wnpmle_cmprsk}(object, tau_grid = TRUE, times = NULL, ...)
 
-\method{summary}{wnpmle}(object, tau_grid = TRUE, ...)
+\method{summary}{wnpmle}(object, tau_grid = TRUE, times = NULL, ...)
 }
 \arguments{
 \item{object}{A \code{wnpmle} object.}
 
 \item{tau_grid}{Logical; if \code{TRUE} (default), also show Lambda at
 tau/4, tau/2, and tau.}
+
+\item{times}{Optional numeric vector of time points at which the cumulative
+baseline is shown instead of tau/4, tau/2 and tau, e.g.
+\code{times = c(365, 730)}.}
 
 \item{...}{Ignored.}
 }

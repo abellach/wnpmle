@@ -83,3 +83,18 @@ test_that("cmprsk methods work and predict gives cumulative incidences", {
   expect_error(wnpmle_fit(Surv(time, status) ~ z1, data = rbind(d, d), type = "cmprsk"),
                "one row per subject")
 })
+
+test_that("plot method for predictions works", {
+  skip_if_not_installed("TMB")
+  d <- sim_fg_data()
+  fit <- wnpmle_fit(Surv(time, status) ~ z1 + z2, data = d, type = "cmprsk",
+                    model = "boxcox", rho = 1, tau = 0.95)
+  pr <- predict(fit, newdata = data.frame(z1 = c(-1, 1), z2 = 0))
+  expect_s3_class(pr, "wnpmle_pred")
+  expect_s3_class(pr, "data.frame")
+  expect_equal(attr(pr, "what"), "cif")
+  grDevices::pdf(NULL); on.exit(grDevices::dev.off())
+  expect_silent(plot(pr))
+  expect_silent(plot(pr, add = TRUE))
+  expect_silent(plot(predict(fit), xscale = 2, type = "l", legend = FALSE))
+})
