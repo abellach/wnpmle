@@ -1,174 +1,103 @@
 # wnpmle
 
-**Weighted NPMLE for the Subdistribution of a Competing Risk and the
-Marginal Rate of Recurrent Events with a Competing Terminal Event**
+**Weighted NPMLE for Competing Risks and Recurrent Events with a
+Competing Terminal Event**
 
-An R package implementing the weighted nonparametric maximum likelihood
-estimator (wNPMLE) for the marginal rate of recurrent events when a
-competing terminal event (e.g. death) is present.
+`wnpmle` implements weighted nonparametric maximum likelihood estimators
+(wNPMLE) for time-to-event data with competing terminal events:
 
-## Background
+- **Competing risks** (`type = "cmprsk"`): regression for the cumulative
+  incidence of the event of interest (Bellach, Kosorok, Rüschendorf and
+  Fine, 2019).
+- **Recurrent events with a competing terminal event**
+  (`type = "recurrent"`): regression for the marginal rate of recurrent
+  events in the presence of a competing terminal event such as death
+  (Bellach and Kosorok, 2026).
 
-In many clinical studies, subjects experience repeated events (e.g. COPD
-exacerbations, bladder tumor recurrences, recurrent hospitalizations)
-while they are also exposed to a competing terminal event. Treating
-death as independent censoring leads to overestimation of the expected
-number of recurrences. This package implements the weighted
-nonparametric maximum likelihood estimators by Bellach and Kosorok
-(2026), which correctly account for the terminal event through inverse
-probability of censoring weighting.
-
-Two transformation models are provided:
-
-- **Box-Cox**: G(x) = ((1 + x)^rho - 1) / rho — reduces to the
-  **Ghosh-Lin model** when rho = 1
-- **Logarithmic**: G(x) = log(1 + r\*x) / r — reduces to the
-  **proportional odds model** when r = 1
-
-When no terminal events are present, the package automatically reduces
-to the unweighted NPMLE, which is equivalent to the **Zeng-Lin model**
-(Zeng and Lin, 2006).
-
-Both models are estimated via automatic differentiation (TMB). Standard
-errors are available via the adjusted sandwich estimator with correction
-for the estimated weights, a sandwich estimator without correction as an
-approximation, and the inverse Fisher information.
+Box–Cox and logarithmic transformation models allow non-proportional
+covariate effects, with the Fine–Gray model (competing risks), the
+Ghosh–Lin model (recurrent events) and the proportional odds models as
+special cases. The transformation can be chosen with the Takeuchi
+criterion (TIC), and the cumulative incidence and the marginal mean can
+be predicted directly for specific sets of covariates, with pointwise
+confidence limits.
 
 ## Installation
 
 ``` r
 
-# install.packages("remotes")
-remotes::install_github("abellach/wnpmle")
+install.packages("wnpmle")
 ```
 
-**Requirements**: The package requires
-[TMB](https://github.com/kaskr/adcomp) and
-[Rtools](https://cran.r-project.org/bin/windows/Rtools/) (Windows only).
+## Example: competing risks
 
-## Quick start
+Liver transplant waiting list
+([`survival::transplant`](https://rdrr.io/pkg/survival/man/transplant.html)):
+transplant is the event of interest; death and withdrawal are competing
+events.
 
 ``` r
 
 library(wnpmle)
+library(survival)
 
-# Prepare bladder cancer data
-bdata       <- bladder_prep()
-bdata_clean <- bdata[, c("id", "time", "status", "treat", "num", "size")]
+tp <- survival::transplant
+tp <- tp[tp$futime > 0 & complete.cases(tp), ]
+tp$status <- ifelse(tp$event == "ltx", 1, ifelse(tp$event == "censored", 0, 2))
 
-# --- Ghosh-Lin model (Box-Cox, rho = 1) ---
-fit_bc <- wnpmle_fit(
-  Surv(time, status) ~ treat + num + size,
-  data  = bdata_clean,
-  id    = "id",
-  model = "boxcox",
-  rho   = 1,
-  se    = "sandwich_adj"
-)
-summary(fit_bc)
-plot(fit_bc)
-baseline(fit_bc)
-AIC(fit_bc)
-BIC(fit_bc)
+# Fine-Gray model (Box-Cox, rho = 1)
+fit_fg <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
+                     type = "cmprsk", model = "boxcox", rho = 1)
 
-# --- Proportional odds model (Log, r = 1) ---
-fit_log <- wnpmle_fit(
-  Surv(time, status) ~ treat + num + size,
-  data  = bdata_clean,
-  id    = "id",
-  model = "log",
-  rho   = 1,
-  se    = "sandwich_adj"
-)
-summary(fit_log)
-plot(fit_log)
-baseline(fit_log)
-AIC(fit_log)
-BIC(fit_log)
+# Logarithmic model selected by TIC (see plot_tic())
+fit_tp <- wnpmle_fit(Surv(futime, status) ~ age + sex + abo, data = tp,
+                     type = "cmprsk", model = "log", r = 1.75)
+summary(fit_tp)
 
-# --- Prediction: marginal mean at new covariate values ---
-newdat <- data.frame(treat = c(0, 1), num = c(1, 1), size = c(1, 1))
-pred <- predict(fit_bc, newdata = newdat, times = seq(1, 50, by = 1))
-plot(pred$time, pred$mu_1, type = "s", lwd = 2,
-     xlab = "Time (months)", ylab = "Marginal mean number of recurrences",
-     ylim = range(pred[, -1]))
-lines(pred$time, pred$mu_2, lwd = 2, lty = 2, col = "firebrick")
-legend("topleft", legend = c("Placebo", "Thiotepa"),
-       lty = c(1, 2), col = c("black", "firebrick"), bty = "n")
-
-# --- Profile log-likelihood for transformation parameter ---
-result <- plot_loglik(
-  Surv(time, status) ~ treat + num + size,
-  data     = bdata_clean,
-  id       = "id",
-  tau      = 59,
-  rho_grid = seq(0.01, 1.2, by = 0.01),
-  r_grid   = seq(0.01, 1.2, by = 0.01)
-)
-
-# Table of log-likelihood values
-head(result)
-
-# Optimal transformation parameters
-result[result$model == "boxcox", ][which.max(result$loglik[result$model == "boxcox"]), ]
-result[result$model == "log",    ][which.max(result$loglik[result$model == "log"   ]), ]
+# Individualized prediction: 50-year-old man with blood type A or O
+newdat <- data.frame(age = 50, sex = factor("m", levels = levels(tp$sex)),
+                     abo = factor(c("A", "O"), levels = levels(tp$abo)))
+p_tp <- predict(fit_tp, newdata = newdat,
+                times = seq(0, fit_tp$tau, length.out = 500))
+plot(p_tp, xscale = 365.25, xlab = "Years on the waiting list")
 ```
 
-## Status codes
+## Example: recurrent events with a competing terminal event
 
-| Status | Meaning                     |
-|--------|-----------------------------|
-| 0      | Censored                    |
-| 1      | Recurrent event             |
-| 2      | Terminal event (e.g. death) |
+Bladder cancer recurrences
+([`survival::bladder1`](https://rdrr.io/pkg/survival/man/bladder.html)),
+with death as the competing terminal event.
 
-## Data format
+``` r
 
-Users can bring their own data. The required format is one row per event
-per subject with columns:
+bdata <- bladder_prep()
+fit_bladder <- wnpmle_fit(Surv(time, status) ~ treat + num + size,
+                          data = bdata, id = "id",
+                          model = "boxcox", rho = 1, tau = 59)   # Ghosh-Lin
+summary(fit_bladder)
+```
 
-- `id` — subject identifier
-- `time` — event time
-- `status` — 0 (censored), 1 (recurrent event), 2 (terminal event)
-- covariates of interest
+Status codes: `0` censored, `1` recurrent event (or event of interest
+for `type = "cmprsk"`), `2` terminal event (or competing event).
+
+## Documentation
+
+The vignette (*Get started*) covers both settings in detail, including
+the choice of the transformation with TIC, standard errors and
+prediction: <https://abellach.github.io/wnpmle/>
 
 ## Citation
 
-If you use this package in your research, please cite:
+Please cite the methods via `citation("wnpmle")`:
+
+Bellach, A., Kosorok, M.R., Rüschendorf, L. and Fine, J.P. (2019).
+Weighted NPMLE for the subdistribution of a competing risk. *Journal of
+the American Statistical Association*, 114(525), 259–270.
+[doi:10.1080/01621459.2017.1401540](https://doi.org/10.1080/01621459.2017.1401540)
 
 Bellach, A. and Kosorok, M.R. (2026). Pseudo-likelihood regression for
 the marginal rate of recurrent events with a competing terminal event.
 *arXiv preprint* [arXiv:2605.25934](https://arxiv.org/abs/2605.25934)
-
-### BibTeX
-
-``` bibtex
-@misc{bellach2026wnpmle,
-  title         = {Pseudo-likelihood regression for the marginal rate of
-                   recurrent events with a competing terminal event},
-  author        = {Bellach, Anna and Kosorok, Michael R.},
-  year          = {2026},
-  eprint        = {2605.25934},
-  archivePrefix = {arXiv},
-  url           = {https://arxiv.org/abs/2605.25934}
-}
-```
-
-## References
-
-Bellach, A., Kosorok, M.R., Rüschendorf, L. and Fine, J.P. (2019).
-Weighted NPMLE for the subdistribution of a competing risk. *Journal of
-the American Statistical Association*, 114(525), 259-270.
-[doi:10.1080/01621459.2017.1401540](https://doi.org/10.1080/01621459.2017.1401540)
-
-Ghosh, D. and Lin, D.Y. (2002). Marginal regression models for recurrent
-and terminal events. *Statistica Sinica*, 12, 663-688.
-[doi:10.17615/pt0g-y207](https://doi.org/10.17615/pt0g-y207)
-
-Zeng, D. and Lin, D.Y. (2006). Efficient estimation of semiparametric
-transformation models for counting processes. *Biometrika*, 93(3),
-627-640.
-[doi:10.1093/biomet/93.3.627](https://doi.org/10.1093/biomet/93.3.627)
 
 ## License
 
