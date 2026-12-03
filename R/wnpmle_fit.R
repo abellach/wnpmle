@@ -143,6 +143,27 @@ wnpmle_fit <- function(formula,
       stop("give either 'r' or 'rho' for model = \"log\", not both.", call. = FALSE)
     rho <- r
   }
+  # ---- transformation parameter: negative -> 0; 0 -> limiting model ----
+  if (!is.numeric(rho) || length(rho) != 1 || is.na(rho))
+    stop("the transformation parameter must be a single number.", call. = FALSE)
+  pname <- if (model == "boxcox") "rho" else "r"
+  if (rho < 0) {
+    message(pname, " must be >= 0; ", pname, " = ", rho, " was set to 0.")
+    rho <- 0
+  }
+  if (rho == 0) {
+    if (model == "boxcox") {
+      message("rho = 0 is the limiting case G(x) = log(1 + x); ",
+              "computed as the log model with r = 1.")
+      model <- "log"
+    } else {
+      message("r = 0 is the limiting case G(x) = x; ",
+              "computed as the Box-Cox model with rho = 1.")
+      model <- "boxcox"
+    }
+    rho <- 1
+  }
+
 
   if (type == "cmprsk") {
     return(.wnpmle_fit_cmprsk(formula, data, id, model, rho, tau, se,

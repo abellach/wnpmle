@@ -1,6 +1,6 @@
 Package: wnpmle
 Title: Weighted NPMLE for Competing Risks and Recurrent Events with a Competing Terminal Event
-Version: 0.2.0
+Version: 0.2.1
 Authors@R: 
     person("Anna", "Bellach",
            email = "abellach.biostat@gmail.com",

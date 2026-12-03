@@ -1,3 +1,12 @@
+# wnpmle 0.2.1
+
+* `wnpmle_fit()`: a transformation parameter of 0 now gives the limiting
+  model, computed from the other class: `model = "boxcox", rho = 0` is fitted
+  as `model = "log", r = 1` (G(x) = log(1 + x)), and `model = "log", r = 0`
+  as `model = "boxcox", rho = 1` (G(x) = x). A message says so. Negative values
+  of `rho` or `r` are set to 0, with a message. Applies to both
+  `type = "recurrent"` and `type = "cmprsk"`.
+
 # wnpmle 0.2.0
 
 * `summary()` has a new argument `times` to show the cumulative baseline at
